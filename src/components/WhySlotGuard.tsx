@@ -16,6 +16,8 @@ export function WhySlotGuard() {
       <H2>Why SlotGuard</H2>
       <p className="text-muted">
         Auto-filling cancelled dental appointments already exists. Older tools text the waiting list and the first reply wins; newer AI tools can even phone patients. But they all assume that if a patient fits the time slot, they should be booked. SlotGuard is the decision step before outreach: it checks whether the patient can actually be treated, and which choice is worth the most to the clinic and the patient.
+        Auto-filling cancelled dental appointments already exists. Older tools text the waiting list and the first reply wins; newer AI tools can even phone patients. But they all assume that if a patient fits the time slot, they should be booked. SlotGuard is the decision step before outreach: it checks whether the patient can actually be treated, and which choice is worth the most to the clinic and the patient.
+        Auto-filling cancelled dental appointments already exists. Older tools text the waiting list and the first reply wins; newer AI tools can even phone patients. But they all assume that if a patient fits the time slot, they should be booked. SlotGuard is the decision step before outreach: it checks whether the patient can actually be treated, and which choice is worth the most to the clinic and the patient.
       </p>
       <Table
         headers={["", "Waiting-list text tools", "Predictive scoring tools", "AI messaging and voice agents", "SlotGuard"]}
