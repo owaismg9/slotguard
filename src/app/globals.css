@@ -1,26 +1,100 @@
 @import "tailwindcss";
 
+/* Flat, minimal palette from the approved mockup: color only where it carries meaning. */
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #18181b;
+  --sg-text-2: #52525b;
+  --sg-text-3: #71717a;
+  --sg-text-4: #a1a1aa;
+  --sg-stroke: #d4d4d8;
+  --sg-stroke-2: #e4e4e7;
+  --sg-fill: #f4f4f5;
+  --sg-fill-2: #fafafa;
+  --sg-accent: #2563eb;
+  --sg-accent-soft: #eff6ff;
+  --sg-green: #16a34a;
+  --sg-red: #dc2626;
+  --sg-red-soft: #fef2f2;
+  --sg-yellow: #ca8a04;
+  --sg-yellow-soft: #fefce8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b0b0d;
+    --foreground: #ededed;
+    --sg-text-2: #a1a1aa;
+    --sg-text-3: #8b8b94;
+    --sg-text-4: #5f5f68;
+    --sg-stroke: #3f3f46;
+    --sg-stroke-2: #27272a;
+    --sg-fill: #18181b;
+    --sg-fill-2: #131316;
+    --sg-accent: #60a5fa;
+    --sg-accent-soft: #172036;
+    --sg-green: #4ade80;
+    --sg-red: #f87171;
+    --sg-red-soft: #2a1414;
+    --sg-yellow: #facc15;
+    --sg-yellow-soft: #262010;
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-muted: var(--sg-text-2);
+  --color-subtle: var(--sg-text-3);
+  --color-faint: var(--sg-text-4);
+  --color-line: var(--sg-stroke);
+  --color-line-soft: var(--sg-stroke-2);
+  --color-panel: var(--sg-fill);
+  --color-panel-soft: var(--sg-fill-2);
+  --color-accent: var(--sg-accent);
+  --color-accent-soft: var(--sg-accent-soft);
+  --color-ok: var(--sg-green);
+  --color-bad: var(--sg-red);
+  --color-bad-soft: var(--sg-red-soft);
+  --color-warn: var(--sg-yellow);
+  --color-warn-soft: var(--sg-yellow-soft);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+/* React Flow: keep the canvas transparent so it follows the theme. */
+.react-flow {
+  --xy-background-color: transparent;
+}
+.react-flow__attribution {
+  background: transparent;
+  padding: 0 2px;
+  font-size: 9px;
+  line-height: 1.4;
+}
+.react-flow__attribution a {
+  color: var(--sg-text-4);
+  text-decoration: none;
+}
+.react-flow__attribution a:hover {
+  color: var(--sg-text-3);
+}
+
+@keyframes sg-pulse {
+  0%,
+  100% {
+    border-color: var(--sg-accent);
+  }
+  50% {
+    border-color: color-mix(in srgb, var(--sg-accent) 25%, transparent);
+  }
+}
+.sg-pulse {
+  animation: sg-pulse 1s ease-in-out infinite;
 }

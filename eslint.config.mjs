@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Approved design mockup; depends on the Cursor canvas runtime, not part of the app.
+    "docs/**",
   ]),
 ]);
 
