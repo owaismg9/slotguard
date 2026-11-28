@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, type ReactNode } from "react";
 import type { NodeName } from "@/lib/schemas/slotguard";
 import type { Entry } from "@/lib/ui/narration";
 import { NODE_META } from "@/lib/ui/nodeMeta";
@@ -182,16 +183,28 @@ function Feed({ entries }: { entries: Entry[] }) {
 }
 
 function DetailBox({ view, selected, started, running, narration, working }: { view: RunView; selected: NodeName | null; started: boolean; running: boolean; narration: Entry[]; working: NodeName[] }) {
-  let body;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const stickToBottom = useRef(true);
+
+  useEffect(() => {
+    if (narration.length === 0) stickToBottom.current = true;
+    const el = scrollRef.current;
+    if (el && !selected && stickToBottom.current) el.scrollTop = el.scrollHeight;
+  }, [narration.length, selected]);
+
+  let header: ReactNode = null;
+  let body: ReactNode;
   if (selected) {
     const meta = NODE_META[selected];
     const tech = nodeTechDetails(view, selected);
+    header = (
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-semibold">{meta.label}</span>
+        <span className="text-xs text-subtle">{meta.sub}</span>
+      </div>
+    );
     body = (
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <span className="font-semibold">{meta.label}</span>
-          <span className="text-xs text-subtle">{meta.sub}</span>
-        </div>
         <p className="text-sm text-muted">{meta.role}</p>
         <Feed entries={narration.filter((e) => e.node === selected)} />
         {tech.map((t, i) => (
@@ -209,16 +222,22 @@ function DetailBox({ view, selected, started, running, narration, working }: { v
     if (labels.length) stage = `Working: ${labels.join(", ")}…`;
     else if (running) stage = narration.length ? "Passing results to the next stage…" : "Starting the run…";
     else stage = "Run complete.";
-    body = (
-      <div className="flex flex-col gap-3">
-        <div className="text-sm font-semibold text-accent-text">{stage}</div>
-        {narration.length ? <Feed entries={narration} /> : null}
-      </div>
-    );
+    header = <div className="text-sm font-semibold text-accent-text">{stage}</div>;
+    body = narration.length ? <Feed entries={narration} /> : null;
   }
   return (
-    <div aria-live="polite" className="rounded-[var(--r-sm)] bg-surface-2 p-4">
-      {body}
+    <div aria-live="polite" className="flex max-h-[420px] flex-col gap-3 rounded-[var(--r-sm)] bg-surface-2 p-4 lg:absolute lg:inset-0 lg:max-h-none">
+      {header}
+      <div
+        ref={scrollRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+        }}
+        className="min-h-0 flex-1 overflow-y-auto"
+      >
+        {body}
+      </div>
     </div>
   );
 }
@@ -227,7 +246,6 @@ function Outcome({ view }: { view: RunView }) {
   const v = view.verdict;
   const winner = rowById(view, v?.winnerCandidateId);
   if (v && winner && view.status.superiorConductor?.status === "done") {
-    const linkCls = "inline-flex min-h-11 items-center rounded-[22px] bg-on-accent px-4 text-sm font-semibold text-accent-text focus-visible:outline-on-accent";
     return (
       <div role="status" className="pop-slow flex flex-col gap-2 rounded-[var(--r-md)] bg-accent p-5 text-on-accent">
         <div className="text-xs font-semibold tracking-wide uppercase">Decision</div>
@@ -235,18 +253,6 @@ function Outcome({ view }: { view: RunView }) {
           {view.situation ? `Offer the ${view.situation.slot.startLabel} slot to ${winner.name}` : winner.name}
         </div>
         <p className="text-sm">{v.verdictSummary}</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {view.debate.length ? (
-            <a href="#debate" className={linkCls}>
-              Read the debate
-            </a>
-          ) : null}
-          {view.outreach && view.status.outreachCopy?.status === "done" ? (
-            <a href="#outreach" className={linkCls}>
-              See the outreach drafts
-            </a>
-          ) : null}
-        </div>
       </div>
     );
   }
@@ -285,7 +291,7 @@ export function AgentFlowchart({
 }) {
   const currentStep = Math.min(stepsDone + (running ? 1 : 0), stepsTotal);
   return (
-    <section aria-labelledby="team-title" className="flex min-w-0 flex-[1_1_480px] flex-col gap-5 rounded-[var(--r-xl)] border border-line bg-surface p-4 sm:p-6">
+    <section id="team" aria-labelledby="team-title" className="flex min-w-0 scroll-mt-32 flex-col gap-5 rounded-[var(--r-xl)] border border-line bg-surface p-4 sm:p-6">
       <div id="team-title">
         <PanelTitle trailing="Click any agent">The AI team</PanelTitle>
       </div>
@@ -304,22 +310,27 @@ export function AgentFlowchart({
         </div>
       </div>
 
-      <div className="flex flex-col">
-        {LEVELS.map((row, level) => (
-          <div key={level}>
-            {level > 0 ? <Connector view={view} level={level - 1} /> : null}
-            <div className={`grid ${GRID_COLS[row.length]}`}>
-              {row.map((n, col) => (
-                <div key={n ?? `empty-${col}`} className="px-[5px]">
-                  {n ? <AgentNode node={n} view={view} selected={selected === n} onSelect={onSelect} /> : null}
-                </div>
-              ))}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
+        <div className="flex flex-col">
+          {LEVELS.map((row, level) => (
+            <div key={level}>
+              {level > 0 ? <Connector view={view} level={level - 1} /> : null}
+              <div className={`grid ${GRID_COLS[row.length]}`}>
+                {row.map((n, col) => (
+                  <div key={n ?? `empty-${col}`} className="px-[5px]">
+                    {n ? <AgentNode node={n} view={view} selected={selected === n} onSelect={onSelect} /> : null}
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
+
+        <div className="relative lg:min-h-[320px]">
+          <DetailBox view={view} selected={selected} started={started} running={running} narration={narration} working={working} />
+        </div>
       </div>
 
-      <DetailBox view={view} selected={selected} started={started} running={running} narration={narration} working={working} />
       <Outcome view={view} />
     </section>
   );

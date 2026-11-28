@@ -18,53 +18,60 @@ export function SituationPanel({ preset, overrides, modified }: { preset: Preset
   const notice = modified ? "You changed the facts. Everything below reflects your edits." : preset.changeNotice;
 
   return (
-    <section aria-labelledby="situation-title" className="flex min-w-0 flex-[1_1_480px] flex-col gap-6 rounded-[var(--r-xl)] border border-line bg-surface p-5 sm:p-7">
+    <section aria-labelledby="situation-title" className="flex min-w-0 flex-col gap-4 rounded-[var(--r-xl)] border border-accent bg-surface p-4 sm:p-5">
       <div id="situation-title">
         <PanelTitle>The situation</PanelTitle>
       </div>
 
       {notice ? (
-        <p key={notice} className="pop rounded-[var(--r-sm)] bg-accent-bg px-4 py-3 text-sm text-accent-text">
+        <p key={notice} className="pop rounded-[var(--r-sm)] bg-accent-bg px-3 py-2 text-sm text-accent-text">
           {notice}
         </p>
       ) : null}
 
-      <div key={`${preset.id}-note`} className="in flex flex-col gap-2">
-        <Label>What the front desk typed</Label>
-        <p className="rounded-[var(--r-sm)] bg-surface-2 px-4 py-3 font-mono text-sm break-words">{scenario.note}</p>
-        {!modified ? <p className="text-sm text-muted">In plain English: {preset.plainNote}</p> : null}
-      </div>
+      <div className="grid items-start gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
+        <div key={`${preset.id}-note`} className="in flex min-w-0 flex-col gap-1">
+          <Label>What the front desk typed</Label>
+          <p className="rounded-[var(--r-sm)] bg-surface-2 px-3 py-2 font-mono text-sm break-words">{scenario.note}</p>
+          {!modified ? <p className="text-sm text-muted">In plain English: {preset.plainNote}</p> : null}
+        </div>
 
-      <div key={`${preset.id}-slot`} className="in d1 flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-[var(--r-md)] border-[1.5px] border-dashed border-line-dashed px-5 py-4">
-        <span className="text-[30px] leading-none font-semibold tabular-nums">{scenario.slot.startLabel}</span>
-        <span className="text-sm font-semibold text-accent">Empty slot</span>
-        <span className="text-sm text-muted">
-          {scenario.slot.durationMins} min · {scenario.provider.plainName}
-        </span>
+        <div key={`${preset.id}-slot`} className="in d1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 rounded-[var(--r-md)] border-[1.5px] border-dashed border-line-dashed px-4 py-2.5 md:mt-5">
+          <span className="text-2xl leading-none font-semibold tabular-nums">{scenario.slot.startLabel}</span>
+          <span className="text-sm font-semibold text-accent">Empty slot</span>
+          <span className="text-sm text-muted">
+            {scenario.slot.durationMins} min · {scenario.provider.plainName}
+          </span>
+        </div>
       </div>
 
       <div className="flex flex-col">
         <Label>Patients waiting for an earlier appointment</Label>
         {rows.length ? (
-          <ul className="mt-1">
-            {rows.map((r) => (
-              <li key={r.candidateId} className="reveal flex flex-col gap-2 border-b border-line py-4 last:border-b-0">
-                <span className="font-semibold">{r.name}</span>
-                <div className="flex flex-wrap gap-x-8 gap-y-2">
-                  <div className="min-w-[160px] flex-1">
-                    <Label>Needs</Label>
-                    <div className="text-sm">{r.plainProcedure}</div>
+          <>
+            <div aria-hidden="true" className="mt-2 hidden grid-cols-[minmax(140px,1fr)_2fr_2fr] gap-x-6 border-b border-line pb-1 text-xs text-subtle md:grid">
+              <span>Patient</span>
+              <span>Needs</span>
+              <span>Insurance</span>
+            </div>
+            <ul>
+              {rows.map((r) => (
+                <li key={r.candidateId} className="reveal grid gap-x-6 gap-y-0.5 border-b border-line py-2 last:border-b-0 md:grid-cols-[minmax(140px,1fr)_2fr_2fr]">
+                  <span className="text-sm font-semibold">{r.name}</span>
+                  <div className="text-sm">
+                    <span className="text-xs text-subtle md:sr-only">Needs: </span>
+                    {r.plainProcedure}
                   </div>
-                  <div className="min-w-[160px] flex-1">
-                    <Label>Insurance</Label>
-                    <div className="text-sm">{r.insurancePlain}</div>
+                  <div className="text-sm">
+                    <span className="text-xs text-subtle md:sr-only">Insurance: </span>
+                    {r.insurancePlain}
                   </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+            </ul>
+          </>
         ) : (
-          <p className="mt-2 text-sm text-muted">Nobody on the waiting list fits this slot.</p>
+          <p className="mt-1 text-sm text-muted">Nobody on the waiting list fits this slot.</p>
         )}
       </div>
 

@@ -8,10 +8,10 @@ const LINKS = [
 
 export function SiteNav() {
   return (
-    <div className="pointer-events-none sticky top-0 z-20 px-4 pt-4 sm:px-6">
+    <div className="pointer-events-none sticky top-0 z-20 px-4 pt-4">
       <nav
         aria-label="Main"
-        className="pointer-events-auto mx-auto flex max-w-[1120px] flex-wrap items-center gap-x-5 gap-y-1 rounded-[28px] border border-line bg-surface py-2 pr-3 pl-[22px]"
+        className="pointer-events-auto mx-auto flex max-w-[1368px] flex-wrap items-center gap-x-5 gap-y-1 rounded-[28px] border border-line bg-surface py-2 pr-3 pl-[22px]"
       >
         <a href="#top" className="flex min-h-11 items-center gap-2.5 text-[17px] font-semibold">
           <span aria-hidden="true" className="breathe inline-block h-2.5 w-2.5 rounded-full bg-accent" />
@@ -48,7 +48,7 @@ export function ClosingBanner() {
 export function SiteFooter() {
   return (
     <footer className="border-t border-line">
-      <div className="mx-auto max-w-[1120px] px-6 py-8 text-[13px] text-subtle">SlotGuard: dental cancellation decision desk</div>
+      <div className="mx-auto max-w-[1400px] px-4 py-8 text-[13px] text-subtle">SlotGuard: dental cancellation decision desk</div>
     </footer>
   );
 }

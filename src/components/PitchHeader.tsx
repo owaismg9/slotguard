@@ -9,10 +9,6 @@ const COLUMNS = [
     title: "What SlotGuard does",
     text: "Before anyone is contacted, specialist AI agents check revenue, insurance deadlines, and safety. Two advocates debate, and a senior AI decides.",
   },
-  {
-    title: "Why you can trust it",
-    text: "All money math and safety rules are fixed code. The AI argues and explains but can't override a safety block or invent a price.",
-  },
 ];
 
 export type HeroSlot = { startLabel: string; durationMins: number; patients: { id: string; name: string; plainProcedure: string }[] };
@@ -20,7 +16,7 @@ export type HeroSlot = { startLabel: string; durationMins: number; patients: { i
 function SlotCard({ slot }: { slot: HeroSlot }) {
   const rows = slot.patients.slice(0, 3);
   return (
-    <div className="in d4 w-full max-w-[480px] rounded-[var(--r-xl)] border border-line bg-surface p-6 text-left">
+    <div className="in d4 w-full max-w-[480px] justify-self-center rounded-[var(--r-xl)] border border-line bg-surface p-6 text-left">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-[26px] font-semibold tabular-nums">{slot.startLabel}</span>
         <span className="text-[13px] text-accent">Empty slot · {slot.durationMins} min</span>
@@ -42,21 +38,26 @@ function SlotCard({ slot }: { slot: HeroSlot }) {
 
 export function Hero({ slot }: { slot: HeroSlot }) {
   return (
-    <header id="top" className="mx-auto flex w-full max-w-[1120px] flex-col items-center gap-7 px-6 pt-[104px] pb-[88px] text-center">
-      <span className="in rounded-[20px] border border-accent-border px-3.5 py-1.5 text-[13px] text-accent-text">Dental cancellation decision desk</span>
-      <h1 className="in d1 max-w-[880px] text-[clamp(40px,6vw,68px)] leading-[1.04] font-semibold tracking-[-0.035em] text-balance">
-        Fill the empty chair <span className="text-accent">with the right patient.</span>
-      </h1>
-      <p className="in d2 max-w-[640px] text-lg text-muted">
-        When a dental patient cancels at the last minute, SlotGuard&apos;s team of AI agents picks the best patient to fill the empty chair in seconds: safely, profitably, and before their insurance runs out.
-      </p>
-      <div className="in d3 flex flex-wrap justify-center gap-3">
-        <a href="#desk" className={btn.primary}>
-          Try a situation
-        </a>
-        <a href="#how" className={btn.secondary}>
-          See how it works
-        </a>
+    <header
+      id="top"
+      className="mx-auto grid w-full max-w-[1400px] items-center gap-12 px-4 pt-[104px] pb-[88px] lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]"
+    >
+      <div className="flex flex-col items-center gap-7 text-center lg:items-start lg:text-left">
+        <span className="in rounded-[20px] border border-accent-border px-3.5 py-1.5 text-[13px] text-accent-text">Dental cancellation decision desk</span>
+        <h1 className="in d1 max-w-[880px] text-[clamp(40px,5.5vw,64px)] leading-[1.04] font-semibold tracking-[-0.035em] text-balance">
+          Fill the empty chair <span className="text-accent">with the right patient.</span>
+        </h1>
+        <p className="in d2 max-w-[640px] text-lg text-muted">
+          When a dental patient cancels at the last minute, SlotGuard&apos;s team of AI agents picks the best patient to fill the empty chair in seconds: safely, profitably, and before their insurance runs out.
+        </p>
+        <div className="in d3 flex flex-wrap justify-center gap-3 lg:justify-start">
+          <a href="#desk" className={btn.primary}>
+            Try a situation
+          </a>
+          <a href="#how" className={btn.secondary}>
+            See how it works
+          </a>
+        </div>
       </div>
       <SlotCard slot={slot} />
     </header>

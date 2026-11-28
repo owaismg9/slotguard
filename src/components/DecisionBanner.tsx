@@ -14,8 +14,16 @@ export function DecisionBanner({ view, timeToDecideMs }: { view: RunView; timeTo
   const naive = naiveComparison(view);
   const seconds = timeToDecideMs !== null ? `${Math.max(1, Math.round(timeToDecideMs / 1000))} seconds` : "—";
 
+  const showDebate = view.debate.length > 0;
+  const showOutreach = !!view.outreach && view.status.outreachCopy?.status === "done";
+
   return (
-    <section aria-label="Decision details" className="pop-slow flex flex-col gap-5 rounded-[var(--r-xl)] border border-accent-border bg-surface p-5 sm:p-7">
+    <section
+      id="decision"
+      tabIndex={-1}
+      aria-label="Decision details"
+      className="pop-slow flex scroll-mt-32 flex-col gap-5 rounded-[var(--r-xl)] border border-accent-border bg-surface p-5 outline-none sm:p-7"
+    >
       <div className="flex flex-col gap-1.5">
         <div className="text-xs font-semibold tracking-wide text-accent uppercase">Decision</div>
         <PanelTitle>
@@ -35,6 +43,20 @@ export function DecisionBanner({ view, timeToDecideMs }: { view: RunView; timeTo
         <Callout tone={naive.tone} title="What a typical auto-fill tool would do">
           {naive.text}
         </Callout>
+      ) : null}
+      {showDebate || showOutreach ? (
+        <div className="flex flex-wrap gap-3 border-t border-line pt-5">
+          {showDebate ? (
+            <a href="#debate" className="lift inline-flex h-11 items-center justify-center rounded-[22px] bg-accent px-5 text-sm font-semibold text-on-accent">
+              Read the debate
+            </a>
+          ) : null}
+          {showOutreach ? (
+            <a href="#outreach" className="lift inline-flex h-11 items-center justify-center rounded-[22px] border border-line-strong px-5 text-sm font-medium text-foreground">
+              See the outreach drafts
+            </a>
+          ) : null}
+        </div>
       ) : null}
     </section>
   );
