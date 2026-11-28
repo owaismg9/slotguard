@@ -31,4 +31,4 @@ Every run is live, with no access lock: anyone who can open the app can trigger 
 
 ## Adding a preset
 
-Add a file in `src/lib/fixtures/presets/` exporting `{ id, order, title, whatToWatch, note, plainNote, slotId, candidateIds, labCaseOverrides, expected }` and register it in `presets/index.ts`. The graph, prompts, tools, and tests are generic.
+Add a file in `src/lib/fixtures/presets/` exporting `{ id, order, tag, title, whatToWatch, changeNotice?, note, plainNote, slotId, candidateIds, labCaseOverrides, expected }` and register it in `presets/index.ts`. The graph, prompts, tools, and tests are generic.

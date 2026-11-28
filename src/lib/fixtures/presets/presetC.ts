@@ -3,6 +3,7 @@ import type { Preset } from "./types";
 export const presetC: Preset = {
   id: "C",
   order: 3,
+  tag: "Afternoon",
   title: "An afternoon cleaning slot opens up",
   whatToWatch: "Two good options, almost tied. Watch two AI advocates argue it out.",
   note: "Mr. Ortiz cxl'd his 2pm cleaning w/ Jen (RDH), 60 min — car trouble",

@@ -3,6 +3,7 @@ import type { Preset } from "./types";
 export const presetA: Preset = {
   id: "A",
   order: 1,
+  tag: "Morning",
   title: "A crown appointment cancels at 7 AM",
   whatToWatch: "The most valuable patient can't be seen: their crown isn't back from the lab. Who gets the slot?",
   note: "Mrs. Alvarez cxl'd her 8am crown prep w/ Dr. Patel, op 2, 90 min — has a fever",

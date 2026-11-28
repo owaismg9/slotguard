@@ -1,9 +1,8 @@
 "use client";
 
-import { motion } from "framer-motion";
 import type { DebateTurn, Side } from "@/lib/schemas/slotguard";
 import { firstNameOf, type RunView } from "@/lib/ui/runView";
-import { H2, Pill } from "./ui";
+import { PanelTitle, Pill } from "./ui";
 
 const SIDES: { side: Side; title: string; mandate: string }[] = [
   { side: "production", title: "Revenue Advocate", mandate: "Fights for revenue and medical urgency" },
@@ -12,7 +11,7 @@ const SIDES: { side: Side; title: string; mandate: string }[] = [
 
 function TurnBlock({ turn, name, cited }: { turn: DebateTurn; name: string; cited: boolean }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className={`flex flex-col gap-1.5 rounded-md border bg-panel-soft p-3 ${cited ? "border-accent" : "border-line-soft"}`}>
+    <div className={`in flex flex-col gap-2 rounded-[var(--r-md)] border-[1.5px] bg-surface-2 p-4 ${cited ? "border-accent" : "border-line"}`}>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-sm font-semibold">
           {turn.round === 1 ? "Opening argument" : "Response"} · backs {name}
@@ -20,11 +19,11 @@ function TurnBlock({ turn, name, cited }: { turn: DebateTurn; name: string; cite
         {turn.concedes ? <Pill>Concedes</Pill> : null}
         {turn.fallback ? <Pill tone="warning">Template (AI unavailable)</Pill> : null}
         {!turn.valid ? <Pill tone="danger">Rejected by the rules</Pill> : null}
-        {cited ? <span className="ml-auto text-sm text-accent">Swayed the final decision</span> : null}
+        {cited ? <span className="ml-auto text-sm text-accent-text">Swayed the final decision</span> : null}
       </div>
       <p className="text-sm">{turn.argument}</p>
       {turn.groundingFlags.length ? <p className="text-xs text-warn">Flagged amount not in the calculations: {turn.groundingFlags.join(", ")}</p> : null}
-    </motion.div>
+    </div>
   );
 }
 
@@ -32,17 +31,17 @@ export function DebatePanel({ view }: { view: RunView }) {
   if (view.debate.length === 0) return null;
   const cited = view.status.superiorConductor?.status === "done" ? view.verdict?.citedTurn : null;
   return (
-    <section className="flex flex-col gap-2.5">
-      <div className="flex flex-col gap-0.5">
-        <H2>The debate</H2>
+    <section id="debate" aria-label="The debate" className="flex scroll-mt-32 flex-col gap-5 rounded-[var(--r-xl)] border border-line bg-surface p-5 sm:p-7">
+      <div className="flex flex-col gap-1">
+        <PanelTitle>The debate</PanelTitle>
         <p className="text-sm text-muted">Two AI advocates each argue for a different patient. Then a senior AI weighs both sides.</p>
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-4">
         {SIDES.map(({ side, title, mandate }) => (
-          <div key={side} className="flex flex-col gap-2">
+          <div key={side} className="flex flex-col gap-3">
             <div>
               <div className="font-semibold">{title}</div>
-              <div className="text-xs text-faint">{mandate}</div>
+              <div className="text-xs text-subtle">{mandate}</div>
             </div>
             {view.debate
               .filter((t) => t.side === side)

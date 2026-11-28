@@ -3,8 +3,10 @@ import type { Preset } from "./types";
 export const presetB: Preset = {
   id: "B",
   order: 2,
+  tag: "One fact changes",
   title: "Same morning, but the crown arrived early",
   whatToWatch: "One fact changes. Watch the decision change with it.",
+  changeNotice: "One fact changes: the crown arrived early.",
   note: "Mrs. Alvarez cxl'd her 8am crown prep w/ Dr. Patel, op 2, 90 min — has a fever",
   plainNote: "Mrs. Alvarez cancelled her 8:00 AM, 90-minute appointment with Dr. Patel because she has a fever.",
   slotId: "slot-am-patel",

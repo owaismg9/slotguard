@@ -13,15 +13,15 @@ const GLOSSARY: [string, string][] = [
 
 export function Glossary() {
   return (
-    <Collapsible title="Dental terms in 30 seconds">
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+    <Collapsible title="Dental terms in 30 seconds" className="bg-surface-2">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
         {GLOSSARY.map(([term, def]) => (
           <div key={term} className="flex flex-col gap-0.5">
-            <div className="text-sm font-semibold">{term}</div>
-            <div className="text-sm text-muted">{def}</div>
+            <dt className="text-sm font-semibold">{term}</dt>
+            <dd className="text-sm text-muted">{def}</dd>
           </div>
         ))}
-      </div>
+      </dl>
     </Collapsible>
   );
 }

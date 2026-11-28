@@ -17,7 +17,7 @@ export function RunModeBadge({ run, clientElapsedMs }: { run: RunData | null; cl
     text = `Live run on ${run.providerLabel} · working`;
   }
   return (
-    <span className="text-sm text-muted" aria-live="polite">
+    <span className="text-center text-sm text-subtle" aria-live="polite">
       {text}
     </span>
   );

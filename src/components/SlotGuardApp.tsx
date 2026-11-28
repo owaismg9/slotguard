@@ -4,25 +4,26 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { useMemo, useState } from "react";
 import { PRESETS, getPreset, type Preset } from "@/lib/fixtures/presets";
+import { buildScenario } from "@/lib/fixtures/scenario";
+import { PATIENTS } from "@/lib/fixtures/syntheticClinic";
 import { NOTE_MAX_CHARS, type NodeName, type SlotGuardUIMessage } from "@/lib/schemas/slotguard";
 import { buildNarration } from "@/lib/ui/narration";
-import { NODE_META, STEP_NODES, stepsFor } from "@/lib/ui/nodeMeta";
+import { STEP_NODES, stepsFor } from "@/lib/ui/nodeMeta";
 import { deriveRunView } from "@/lib/ui/runView";
 import { draftFor, isModified, toOverrides, type WhatIfDraft } from "@/lib/ui/whatIf";
-import { AgentGraphCanvas } from "./AgentGraphCanvas";
+import { AgentFlowchart } from "./AgentFlowchart";
 import { DebatePanel } from "./DebatePanel";
-import { DecisionBanner, EscalationBanner } from "./DecisionBanner";
-import { Glossary } from "./Glossary";
-import { NarrationFeed } from "./NarrationFeed";
+import { DecisionBanner } from "./DecisionBanner";
 import { OutreachPanel } from "./OutreachPanel";
-import { PitchHeader } from "./PitchHeader";
+import { Hero, InfoCards, type HeroSlot } from "./PitchHeader";
 import { PresetBar } from "./PresetBar";
 import { RunModeBadge } from "./RunModeBadge";
+import { ClosingBanner, SiteFooter, SiteNav } from "./SiteChrome";
 import { SituationPanel } from "./SituationPanel";
-import { UnderTheHood, nodeTechDetails } from "./UnderTheHood";
+import { UnderTheHood } from "./UnderTheHood";
 import { WhatIfPanel } from "./WhatIfPanel";
 import { WhySlotGuard } from "./WhySlotGuard";
-import { Callout, Card, Dot } from "./ui";
+import { btn, Callout, SectionTitle } from "./ui";
 
 const transport = new DefaultChatTransport<SlotGuardUIMessage>({ api: "/api/orchestrate" });
 
@@ -67,6 +68,15 @@ export function SlotGuardApp() {
 
   const timeToDecideMs = verdictAt !== null && startedAt !== null ? verdictAt - startedAt : null;
 
+  const heroSlot: HeroSlot = useMemo(() => {
+    const s = buildScenario(preset);
+    return {
+      startLabel: s.slot.startLabel,
+      durationMins: s.slot.durationMins,
+      patients: s.candidateIds.map((id) => ({ id, name: PATIENTS[id].name, plainProcedure: PATIENTS[id].plainProcedure })),
+    };
+  }, [preset]);
+
   async function run() {
     if (running) await stop();
     setRequestError(null);
@@ -87,76 +97,61 @@ export function SlotGuardApp() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 py-8">
-      <PitchHeader />
-      <WhySlotGuard />
-      <PresetBar presets={PRESETS} selectedId={presetId} onSelect={selectPreset} />
-      <WhatIfPanel preset={preset} draft={draft} modified={modified} onChange={setDraft} onRestore={() => setDraft(draftFor(preset))} />
+    <>
+      <SiteNav />
+      <Hero slot={heroSlot} />
+      <main className="mx-auto flex w-full max-w-[1120px] flex-col gap-24 px-6 pb-24">
+        <InfoCards />
 
-      {draft.note.length > NOTE_MAX_CHARS ? (
-        <Callout tone="danger" title="Note too long">
-          The front-desk note must be {NOTE_MAX_CHARS} characters or fewer.
-        </Callout>
-      ) : null}
+        <section id="desk" aria-labelledby="desk-title" className="flex scroll-mt-32 flex-col gap-8">
+          <SectionTitle id="desk-title">Choose a situation</SectionTitle>
+          <PresetBar presets={PRESETS} selectedId={presetId} onSelect={selectPreset} />
 
-      <div className="flex flex-wrap items-center gap-2.5">
-        <button
-          type="button"
-          onClick={() => void run()}
-          disabled={invalidDraft || running}
-          className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:text-black"
-        >
-          {started ? "Run again" : "Run SlotGuard"}
-        </button>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <RunModeBadge run={view.run} clientElapsedMs={timeToDecideMs} />
-        </div>
-      </div>
+          <div className="flex flex-col items-center gap-3">
+            <button type="button" onClick={() => void run()} disabled={invalidDraft || running} className={btn.primary}>
+              {running ? "Running…" : started ? "Run again" : "Run SlotGuard"}
+            </button>
+            <RunModeBadge run={view.run} clientElapsedMs={timeToDecideMs} />
+          </div>
 
-      {requestError ? (
-        <Callout tone="danger" title="This run could not start">
-          {requestError}
-        </Callout>
-      ) : null}
+          <WhatIfPanel preset={preset} draft={draft} modified={modified} onChange={setDraft} onRestore={() => setDraft(draftFor(preset))} />
 
-      <DecisionBanner view={view} timeToDecideMs={timeToDecideMs} />
-      <EscalationBanner view={view} />
-
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <div className="flex flex-col gap-3">
-          <Card title="The AI team" trailing={<span className="text-xs text-faint">{started ? `step ${Math.min(stepsDone + (running ? 1 : 0), steps.length)} of ${steps.length}` : "click any agent"}</span>}>
-            <AgentGraphCanvas view={view} selected={selectedNode} onSelect={setSelectedNode} />
-          </Card>
-          {selectedNode ? (
-            <Card title={NODE_META[selectedNode].label} trailing={<span className="text-xs text-faint">{NODE_META[selectedNode].sub}</span>}>
-              <div className="flex flex-col gap-2">
-                <p className="text-sm text-muted">{NODE_META[selectedNode].role}</p>
-                {narration
-                  .filter((e) => e.node === selectedNode)
-                  .map((e, i) => (
-                    <div key={i} className="flex items-start gap-2">
-                      <Dot tone={e.tone} />
-                      <span className="text-sm">{e.text}</span>
-                    </div>
-                  ))}
-                {nodeTechDetails(view, selectedNode).map((t, i) => (
-                  <p key={`t-${i}`} className="font-mono text-xs text-subtle">
-                    {t}
-                  </p>
-                ))}
-              </div>
-            </Card>
+          {draft.note.length > NOTE_MAX_CHARS ? (
+            <Callout tone="danger" title="Note too long">
+              The front-desk note must be {NOTE_MAX_CHARS} characters or fewer.
+            </Callout>
           ) : null}
-        </div>
-        {started ? <NarrationFeed entries={narration} working={working} /> : <SituationPanel preset={preset} overrides={overrides} modified={modified} />}
-      </div>
+          {requestError ? (
+            <Callout tone="danger" title="This run could not start">
+              {requestError}
+            </Callout>
+          ) : null}
 
-      <DebatePanel view={view} />
-      <OutreachPanel view={view} />
+          <div className="flex flex-wrap items-start gap-4">
+            <SituationPanel preset={preset} overrides={overrides} modified={modified} />
+            <AgentFlowchart
+              view={view}
+              selected={selectedNode}
+              onSelect={setSelectedNode}
+              started={started}
+              running={running}
+              narration={narration}
+              working={working}
+              stepsDone={stepsDone}
+              stepsTotal={steps.length}
+            />
+          </div>
 
-      <hr className="border-line-soft" />
-      <Glossary />
-      <UnderTheHood view={view} preset={preset} modified={view.run?.scenarioModified ?? false} />
-    </main>
+          <DecisionBanner view={view} timeToDecideMs={timeToDecideMs} />
+          <DebatePanel view={view} />
+          <OutreachPanel view={view} />
+          <UnderTheHood view={view} preset={preset} modified={view.run?.scenarioModified ?? false} />
+        </section>
+
+        <WhySlotGuard />
+        <ClosingBanner />
+      </main>
+      <SiteFooter />
+    </>
   );
 }

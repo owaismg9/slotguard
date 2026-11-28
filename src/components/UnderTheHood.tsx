@@ -7,7 +7,7 @@ import { BENEFIT_WEIGHT, URGENCY_WEIGHT, validateVerdict } from "@/lib/tools/sco
 import { fmtScore, fmtUSD, pct } from "@/lib/tools/money";
 import { NODE_META } from "@/lib/ui/nodeMeta";
 import { rowById, type RunView } from "@/lib/ui/runView";
-import { Callout, Collapsible, Dot, Table } from "./ui";
+import { Callout, Collapsible, Dot, Table, selectCls } from "./ui";
 
 type LogLine = { tone: "danger" | "success" | "warning" | "info"; text: string };
 
@@ -63,15 +63,15 @@ function NearTieSandbox({ view }: { view: RunView }) {
       <div className="text-sm font-semibold">Try the near-tie rule (simulates the senior AI&apos;s output)</div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span>Senior AI picks</span>
-        <select className="rounded-md border border-line bg-background px-2 py-1 text-sm" value={pick} onChange={(e) => setPick(e.target.value)}>
+        <select className={`${selectCls} w-auto max-w-full`} value={pick} onChange={(e) => setPick(e.target.value)}>
           {r.rows.map((x) => (
             <option key={x.candidateId} value={x.candidateId}>
               {x.name}: {x.vetoed ? "blocked" : x.candidateId === r.rank1Id ? "rules' top pick" : `${pct(x.score, rank1.score)} of top score`}
             </option>
           ))}
         </select>
-        <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={cites} onChange={(e) => setCites(e.target.checked)} /> cites a supporting argument
+        <label className="flex min-h-11 items-center gap-2">
+          <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={cites} onChange={(e) => setCites(e.target.checked)} /> cites a supporting argument
         </label>
       </div>
       <Callout tone={result.accepted ? "success" : "warning"}>
@@ -96,7 +96,7 @@ export function UnderTheHood({ view, preset, modified }: { view: RunView; preset
   const providerNote = view.run ? `, on ${view.run.providerLabel}` : "";
 
   return (
-    <Collapsible title="Under the hood" trailing={<span className="text-xs text-faint">for technical reviewers</span>}>
+    <Collapsible title="Under the hood" trailing={<span className="text-xs text-subtle">for technical reviewers</span>}>
       <div className="flex flex-col gap-5">
         <p className="text-sm text-muted">
           {`LangGraph run: ${llmDone.length - smart} fast-tier calls (Claude Haiku in production) + ${smart} senior-tier call${smart === 1 ? "" : "s"} (Claude Sonnet 5.5), route "${r.route}"${providerNote}. Patient IDs, procedure codes, and tool names are shown here only.`}
@@ -125,20 +125,20 @@ export function UnderTheHood({ view, preset, modified }: { view: RunView; preset
                 status,
               ];
             })}
-            rowClass={r.rows.map((x) => (x.vetoed ? "text-bad" : x.candidateId === winnerId ? "text-ok" : undefined))}
+            rowClass={r.rows.map((x) => (x.vetoed ? "text-bad" : x.candidateId === winnerId ? "text-accent" : undefined))}
           />
         </div>
 
         {view.verdict && winnerId ? <NearTieSandbox key={view.verdict.winnerCandidateId} view={view} /> : null}
 
         {winnerId && !modified ? (
-          <p className="text-xs text-faint">
+          <p className="text-xs text-subtle">
             {preset.expected.allowedWinners.includes(winnerId)
               ? `Matches this preset's expected result (allowed: ${preset.expected.allowedWinners.join(", ")}).`
               : "Does not match this preset's expected result."}
           </p>
         ) : null}
-        {modified ? <p className="text-xs text-faint">Facts were changed, so this preset&apos;s expected result does not apply.</p> : null}
+        {modified ? <p className="text-xs text-subtle">Facts were changed, so this preset&apos;s expected result does not apply.</p> : null}
 
         <div className="flex flex-col gap-1.5">
           <div className="text-sm font-semibold">Technical log</div>

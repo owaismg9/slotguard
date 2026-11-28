@@ -18,8 +18,11 @@ export type PresetExpected = {
 export type Preset = {
   id: string;
   order: number;
+  tag: string;
   title: string;
   whatToWatch: string;
+  /** Shown above the situation when the preset differs from another by one fact. */
+  changeNotice?: string;
   note: string;
   plainNote: string;
   slotId: string;
