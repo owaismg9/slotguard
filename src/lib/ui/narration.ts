@@ -1,3 +1,4 @@
+import { PROVIDERS } from "@/lib/fixtures/syntheticClinic";
 import type { NodeName } from "@/lib/schemas/slotguard";
 import { fmtUSD, pct } from "@/lib/tools/money";
 import { NODE_META } from "./nodeMeta";
@@ -15,37 +16,51 @@ export function buildNarration(view: RunView): Entry[] {
   const done = (n: NodeName) => view.status[n]?.status === "done";
   const s = view.situation;
 
+  const absence = s?.slot.providerAbsence;
+  const absent = absence ? PROVIDERS[absence.absentProviderId] : null;
+  const noOneFits = !!s && s.candidates.length === 0;
+
   if (done("triage") && s) {
+    const fit = `${s.candidates.length} patient${s.candidates.length === 1 ? "" : "s"} on the waiting list could fit.`;
     out.push({
       node: "triage",
       tone: "info",
-      text: `Read the front desk's note: a ${s.slot.durationMins}-minute slot at ${s.slot.startLabel} with ${s.provider.plainName} just opened. ${s.candidates.length} patients on the waiting list could fit.`,
+      text:
+        absence && absent
+          ? `Read the front desk's note: ${absent.shortName} ${absence.reasonPlain}, so ${absence.bookedPatient.name}'s ${absence.bookedPatient.startLabel} visit can't go ahead as planned. ${s.provider.plainName} can use the chair for ${s.slot.durationMins} minutes. ${fit}`
+          : `Read the front desk's note: a ${s.slot.durationMins}-minute slot at ${s.slot.startLabel} with ${s.provider.plainName} just opened. ${fit}`,
     });
+    if (s.ruledOut.length) {
+      out.push({ node: "triage", tone: "warning", text: `Ruled out before scoring: ${s.ruledOut.map((r) => `${r.firstName} (${r.reasonPlain.charAt(0).toLowerCase()}${r.reasonPlain.slice(1)})`).join("; ")}.` });
+    }
     for (const m of s.triageMismatches) out.push({ node: "triage", tone: "warning", text: `${m.plain} SlotGuard trusts the schedule.` });
   }
 
   const tx = view.tools.priceTxPlans;
   if (done("txMiner") && tx?.node === "txMiner") {
     const name = (id: string) => s?.candidates.find((c) => c.id === id)?.firstName ?? id;
-    out.push({ node: "txMiner", tone: "info", text: `Priced each patient's treatment: ${tx.values.map((v) => `${name(v.candidateId)} ${fmtUSD(v.productionUSD)}`).join(", ")}.` });
+    out.push({
+      node: "txMiner",
+      tone: "info",
+      text: noOneFits ? "No patients to price." : `Priced each patient's treatment: ${tx.values.map((v) => `${name(v.candidateId)} ${fmtUSD(v.productionUSD)}`).join(", ")}.`,
+    });
   }
 
   const ben = view.tools.evaluateBenefitClock;
   if (done("benefitsClock") && ben?.node === "benefitsClock") {
     const name = (id: string) => s?.candidates.find((c) => c.id === id)?.firstName ?? id;
     const exp = ben.values.filter((b) => b.expiringUsableBenefitUSD > 0);
-    out.push({
-      node: "benefitsClock",
-      tone: "info",
-      text: exp.length
-        ? `Checked insurance deadlines: ${exp.map((b) => `${name(b.candidateId)} has ${fmtUSD(b.expiringUsableBenefitUSD)} of coverage expiring in ${b.daysToReset} days`).join("; ")}.`
-        : "Checked insurance deadlines: no one has coverage about to expire.",
-    });
+    let text: string;
+    if (noOneFits) text = "No patients to check.";
+    else if (exp.length) text = `Checked insurance deadlines: ${exp.map((b) => `${name(b.candidateId)} has ${fmtUSD(b.expiringUsableBenefitUSD)} of coverage expiring in ${b.daysToReset} days`).join("; ")}.`;
+    else text = "Checked insurance deadlines: no one has coverage about to expire.";
+    out.push({ node: "benefitsClock", tone: "info", text });
   }
 
   if (done("labGuardrail")) {
     const vetoed = view.safety.filter((c) => c.vetoes.length > 0);
-    if (vetoed.length === 0) out.push({ node: "labGuardrail", tone: "success", text: "Safety check passed for every patient." });
+    if (noOneFits) out.push({ node: "labGuardrail", tone: "info", text: "No patients to check." });
+    else if (vetoed.length === 0) out.push({ node: "labGuardrail", tone: "success", text: "Safety check passed for every patient." });
     for (const c of vetoed) out.push({ node: "labGuardrail", tone: "danger", text: `Blocked ${firstNameOf(view, c.candidateId)}: ${c.vetoes[0].vetoPlain}.` });
     for (const f of view.flags) out.push({ node: "labGuardrail", tone: "warning", text: `${f.message}. The patient was not removed.` });
   }
@@ -60,7 +75,7 @@ export function buildNarration(view: RunView): Entry[] {
       debate: `The two advocates back different patients (${p} vs ${b}), so they debate.`,
       consensus: `Both advocates would back ${p}, so no debate is needed.`,
       single: `Only ${rank1?.firstName ?? "one patient"} can safely take it, so no debate is needed.`,
-      escalate: "No one on the waiting list can safely take the slot.",
+      escalate: r.rows.length ? "No one on the waiting list can safely take the slot." : "No one on the waiting list fits the slot.",
     }[r.route];
     out.push({ node: "rankEligible", tone: r.route === "escalate" ? "warning" : "info", text: routeText });
   }
@@ -85,10 +100,24 @@ export function buildNarration(view: RunView): Entry[] {
           : `The senior AI's pick broke a rule, so the rules-based choice stands: ${winner}.`,
     });
   }
+  const bookedFirst = absence?.bookedPatient.firstName;
   if (done("outreachCopy") && view.outreach) {
-    out.push({ node: "outreachCopy", tone: "success", text: `Drafted a ready-to-send text message to ${firstNameOf(view, view.outreach.winnerCandidateId)} and a call script for the front desk.` });
+    out.push({
+      node: "outreachCopy",
+      tone: "success",
+      text: `Drafted a ready-to-send text message to ${firstNameOf(view, view.outreach.winnerCandidateId)} and a call script for the front desk.${view.notice ? ` Also drafted an apology to ${bookedFirst}.` : ""}`,
+    });
   }
-  if (done("frontDeskEscalate")) out.push({ node: "frontDeskEscalate", tone: "warning", text: "Handed the slot back to the front desk with the reasons." });
+  if (done("frontDeskEscalate")) {
+    out.push({
+      node: "frontDeskEscalate",
+      tone: "warning",
+      text:
+        absence?.kind === "late"
+          ? `Held the chair for ${bookedFirst} and drafted a message asking them to come at ${absence.backAtLabel}.`
+          : `Handed the slot back to the front desk with the reasons.${view.notice ? ` Drafted an apology to ${bookedFirst}.` : ""}`,
+    });
+  }
 
   for (const e of view.errors) out.push({ node: e.node as NodeName, tone: "warning", text: `${NODE_META[e.node as NodeName]?.label ?? e.node}: ${e.message} A safe fallback was used.` });
   return out;
@@ -100,6 +129,16 @@ export function naiveComparison(view: RunView): { text: string; tone: "warning" 
   const naive = rowById(view, view.ranking?.naiveBaselineId);
   const winner = rowById(view, v?.winnerCandidateId);
   if (!v || !naive || !winner) return null;
+  const s = view.situation;
+  const absence = s?.slot.providerAbsence;
+  const stranded = s?.ruledOut.find((r) => r.cause === "provider");
+  if (s && absence?.kind === "out" && stranded) {
+    const absent = PROVIDERS[absence.absentProviderId];
+    return {
+      tone: "warning",
+      text: `It would keep filling from ${absent.shortName}'s schedule and offer the slot to ${stranded.firstName}, the next patient waiting for a ${absent.type}. With ${absent.shortName} out, ${stranded.firstName} would arrive and nobody could treat them. SlotGuard saw that only ${s.provider.plainName} is in and chose ${winner.firstName}.`,
+    };
+  }
   if (naive.vetoed) {
     return {
       tone: "warning",

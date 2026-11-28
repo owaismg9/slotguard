@@ -2,6 +2,7 @@ import { Annotation } from "@langchain/langgraph";
 import type {
   ActivityEntry,
   BenefitClock,
+  BookedNotice,
   CandidateProfile,
   Champions,
   CriticFlag,
@@ -72,9 +73,10 @@ export const SlotGuardState = Annotation.Root({
   overruledCandidateId: Annotation<string | null>,
   losingSide: Annotation<Side | "both" | null>,
 
-  // terminal nodes
+  // terminal nodes (only one runs per graph run)
   outreach: Annotation<Outreach>,
   escalation: Annotation<Escalation>,
+  bookedNotice: Annotation<BookedNotice>,
 
   // any node
   nodeErrors: concat<NodeErrorEntry>(),

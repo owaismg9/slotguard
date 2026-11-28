@@ -3,19 +3,23 @@
 import { useMemo } from "react";
 import type { Preset } from "@/lib/fixtures/presets";
 import { buildScenario } from "@/lib/fixtures/scenario";
+import { PROVIDERS } from "@/lib/fixtures/syntheticClinic";
 import type { ScenarioOverrides } from "@/lib/schemas/slotguard";
+import { getRuledOut } from "@/lib/tools/asapPool";
 import { evaluateScenario } from "@/lib/tools/pipeline";
 import { Glossary } from "./Glossary";
 import { Label, PanelTitle } from "./ui";
 
 /** The note, its plain-English translation, the slot, and the waiting list. */
 export function SituationPanel({ preset, overrides, modified }: { preset: Preset; overrides: ScenarioOverrides; modified: boolean }) {
-  const { scenario, ranking } = useMemo(() => {
+  const { scenario, ranking, ruledOut } = useMemo(() => {
     const scenario = buildScenario(preset, overrides);
-    return { scenario, ranking: evaluateScenario(scenario).ranking };
+    return { scenario, ranking: evaluateScenario(scenario).ranking, ruledOut: getRuledOut(scenario) };
   }, [preset, overrides]);
   const rows = [...ranking.rows].sort((a, b) => scenario.candidateIds.indexOf(a.candidateId) - scenario.candidateIds.indexOf(b.candidateId));
   const notice = modified ? "You changed the facts. Everything below reflects your edits." : preset.changeNotice;
+  const absence = scenario.slot.providerAbsence;
+  const absent = absence ? PROVIDERS[absence.absentProviderId] : null;
 
   return (
     <section aria-labelledby="situation-title" className="flex min-w-0 flex-col gap-4 rounded-[var(--r-xl)] border border-accent bg-surface p-4 sm:p-5">
@@ -38,10 +42,16 @@ export function SituationPanel({ preset, overrides, modified }: { preset: Preset
 
         <div key={`${preset.id}-slot`} className="in d1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 rounded-[var(--r-md)] border-[1.5px] border-dashed border-line-dashed px-4 py-2.5 md:mt-5">
           <span className="text-2xl leading-none font-semibold tabular-nums">{scenario.slot.startLabel}</span>
-          <span className="text-sm font-semibold text-accent">Empty slot</span>
+          <span className="text-sm font-semibold text-accent">{absence ? "Empty chair" : "Empty slot"}</span>
           <span className="text-sm text-muted">
             {scenario.slot.durationMins} min · {scenario.provider.plainName}
+            {absence ? " covering" : ""}
           </span>
+          {absence && absent ? (
+            <span className="basis-full text-xs text-subtle">
+              {absent.shortName} {absence.reasonPlain}; {absence.bookedPatient.name} was booked here.
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -74,6 +84,21 @@ export function SituationPanel({ preset, overrides, modified }: { preset: Preset
           <p className="mt-1 text-sm text-muted">Nobody on the waiting list fits this slot.</p>
         )}
       </div>
+
+      {ruledOut.length ? (
+        <div className="flex flex-col">
+          <Label>Ruled out before scoring</Label>
+          <ul>
+            {ruledOut.map((r) => (
+              <li key={r.id} className="grid gap-x-6 gap-y-0.5 border-b border-line py-2 text-muted last:border-b-0 md:grid-cols-[minmax(140px,1fr)_2fr_2fr]">
+                <span className="text-sm font-semibold">{r.name}</span>
+                <span className="text-sm">{r.plainProcedure}</span>
+                <span className="text-sm text-warn">{r.reasonPlain}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <Glossary />
     </section>

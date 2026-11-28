@@ -4,6 +4,7 @@ import { buildScenario, validateOverrides, type Scenario } from "@/lib/fixtures/
 import { createScriptedGetModel, type ScriptedCall, type ScriptedOptions } from "@/lib/llm/scripted";
 import type { AdvocateOutput, ScenarioOverrides, SlotGuardDataPart, SuperiorOutput } from "@/lib/schemas/slotguard";
 import { streamGraphParts } from "@/lib/stream/graphParts";
+import { AGENT_CALLS } from "@/lib/ui/nodeMeta";
 import { RECURSION_LIMIT, getWorkflow } from "./workflow";
 import type { GraphState } from "./state";
 
@@ -29,28 +30,91 @@ const sonnet = (calls: ScriptedCall[]) => calls.filter((c) => c.tier === "smart"
 
 describe.each(PRESETS.map((p) => [p.id, p] as const))("preset %s end to end (scripted model)", (_id, preset) => {
   it.each([false, true])("matches the expected block (superior prefers override: %s)", async (preferOverride) => {
-    const { state, calls } = await run(buildScenario(preset), { superiorPrefersOverride: preferOverride });
+    const scenario = buildScenario(preset);
+    const { state, calls } = await run(scenario, { superiorPrefersOverride: preferOverride });
     const ex = preset.expected;
     expect(state.nodeErrors).toEqual([]);
     expect([...state.vetoedIds].sort()).toEqual([...ex.vetoedIds].sort());
     expect(state.eligibleCandidates.map((r) => r.candidateId)).toEqual(ex.eligibleIds);
     expect(state.champions).toEqual(ex.champions);
     expect(state.ranking.route).toBe(ex.route);
+    expect(haiku(calls)).toBe(AGENT_CALLS[ex.route].haiku);
+    expect(sonnet(calls)).toBe(AGENT_CALLS[ex.route].sonnet);
+    if (scenario.slot.providerAbsence) {
+      expect(state.bookedNotice).toMatchObject({ patientName: scenario.slot.providerAbsence.bookedPatient.name, source: ex.route === "escalate" ? "template" : "llm" });
+      expect(state.bookedNotice.smsMessage.endsWith("Reply STOP to opt out.")).toBe(true);
+    } else {
+      expect(state.bookedNotice).toBeUndefined();
+    }
+
+    if (ex.route === "escalate") {
+      expect(state.escalation).toBeDefined();
+      expect(state.verdict).toBeUndefined();
+      return;
+    }
     expect(ex.allowedWinners).toContain(state.verdict.winnerCandidateId);
     expect(state.verdictSource).toBe("llm");
     expect(state.outcome).toEqual(ex.outcomes[state.verdict.winnerCandidateId]);
     expect(state.backupCandidateId).toBe(ex.backupByWinner[state.verdict.winnerCandidateId]);
     expect(state.overruledCandidateId).toBe(ex.overruledByWinner[state.verdict.winnerCandidateId]);
-    // Debate path: 9 fast + 1 smart; four turns written by parallel nodes via the concat reducer.
-    expect(haiku(calls)).toBe(9);
-    expect(sonnet(calls)).toBe(1);
+    expect(state.outreach.source).toBe("llm");
+    expect(state.outreach.smsMessage.endsWith("Reply STOP to opt out.")).toBe(true);
+    if (ex.route !== "debate") {
+      expect(state.debateTranscript).toEqual([]);
+      return;
+    }
+    // Four turns written by parallel nodes via the concat reducer.
     expect(state.debateTranscript).toHaveLength(4);
     expect(state.debateTranscript.every((t) => t.valid && t.groundingFlags.length === 0 && t.plainLanguageFlags.length === 0)).toBe(true);
     const openings = state.debateTranscript.filter((t) => t.round === 1);
     expect(openings.find((t) => t.side === "production")!.candidateId).toBe(ex.champions!.production);
     expect(openings.find((t) => t.side === "benefits")!.candidateId).toBe(ex.champions!.benefits);
+  });
+});
+
+describe("provider late or out", () => {
+  it("Preset D: the hygienist covers, the dentist's patients are ruled out, and the booked patient gets an apology", async () => {
+    const { state } = await run(scenarioFor("D"));
+    expect(state.candidates.map((c) => c.id)).toEqual(["P-455", "P-540", "P-388"]);
+    expect(state.activityLog.some((a) => a.text === "getAsapPool ruled out P-209: Needs a dentist, and Dr. Patel is out today")).toBe(true);
+    expect(state.verdict.winnerCandidateId).toBe("P-540");
+    expect(state.outreach.smsMessage).toContain("Jen Ruiz");
+    const n = state.bookedNotice;
+    expect(n.smsMessage).toContain("Hi Thomas");
+    expect(n.smsMessage).toContain("We'll call you today to find a new time");
+    expect(n.smsMessage).not.toContain("Aisha");
+    expect(n.smsMessage).not.toMatch(/\$/);
+  });
+
+  it("Preset E: nothing fits the gap, so the chair is held and the booked patient is asked to come later", async () => {
+    const { state } = await run(scenarioFor("E"));
+    expect(state.candidates).toEqual([]);
+    expect(state.escalation.headline).toBe("Hold the chair for Thomas");
+    expect(state.escalation.message).toContain("45-minute gap before Dr. Patel arrives at 8:45 AM");
+    expect(state.escalation.reasons).toContain("Aisha: needs 90 minutes; the slot is only 45.");
+    expect(state.bookedNotice.smsMessage).toContain("come in at 8:45 AM instead of 8:00 AM");
+    expect(state.bookedNotice.frontDeskScript).toContain("Call Thomas Grant before 8:00 AM");
+  });
+
+  it("an apology that mentions money or the new patient falls back to the template", async () => {
+    const draft = (noticeSms: string) => () => ({
+      smsMessage: "Hi Aisha, an 8:00 AM opening today. Reply YES to book.",
+      frontDeskScript: "Call Aisha Rahman.",
+      noticeSms,
+      noticeScript: "Call Thomas Grant and apologize.",
+    });
+    const { state } = await run(scenarioFor("D"), { overrides: { outreach_copy: draft("Sorry Thomas, take $50 off next time!") } });
     expect(state.outreach.source).toBe("llm");
-    expect(state.outreach.smsMessage.endsWith("Reply STOP to opt out.")).toBe(true);
+    expect(state.bookedNotice).toMatchObject({ source: "template", templateReason: "mentions amounts: $50" });
+    expect(state.bookedNotice.smsMessage).not.toContain("$50");
+    const { state: s2 } = await run(scenarioFor("D"), { overrides: { outreach_copy: draft("Sorry Thomas, Aisha is taking your chair.") } });
+    expect(s2.bookedNotice).toMatchObject({ source: "template", templateReason: "names the patient taking the chair" });
+  });
+
+  it("an apology missing from the model's answer falls back to the template", async () => {
+    const { state } = await run(scenarioFor("D"), { overrides: { outreach_copy: () => ({ smsMessage: "Hi Aisha.", frontDeskScript: "Call Aisha." }) } });
+    expect(state.nodeErrors).toEqual([{ node: "outreachCopy", message: "The AI response did not match the expected format." }]);
+    expect(state.bookedNotice.source).toBe("template");
   });
 });
 
@@ -286,5 +350,14 @@ describe("stream parts", () => {
     expect(parts.filter((p) => p.type === "data-tool-result")).toHaveLength(5);
     expect(parts.some((p) => p.type === "data-verdict" && p.id === "verdict")).toBe(true);
     expect(parts.at(-1)).toMatchObject({ type: "data-agent-status", id: "outreachCopy" });
+    expect(parts.some((p) => p.type === "data-notice")).toBe(false);
+  });
+
+  it("emits the booked-patient notice and the ruled-out list when the provider is out", async () => {
+    const parts: SlotGuardDataPart[] = [];
+    for await (const p of streamGraphParts(scenarioFor("D"), { getModel: createScriptedGetModel() })) parts.push(p);
+    const situation = parts.find((p) => p.type === "data-tool-result" && p.data.node === "triage");
+    expect(situation?.type === "data-tool-result" && situation.data.node === "triage" ? situation.data.situation.ruledOut.map((r) => r.id) : null).toEqual(["P-209", "P-317", "P-233"]);
+    expect(parts.filter((p) => p.type === "data-notice").map((p) => p.id)).toEqual(["notice"]);
   });
 });

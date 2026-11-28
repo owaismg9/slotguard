@@ -11,8 +11,8 @@ export const NODE_META: Record<NodeName, { label: string; sub: string; role: str
   productionAdvocateRebut: { label: "Revenue Advocate", sub: "rebuttal", role: "Responds to the other side. May concede if its patient is clearly behind." },
   benefitsAdvocateRebut: { label: "Patient Advocate", sub: "rebuttal", role: "Responds to the other side. May concede if its patient is clearly behind." },
   superiorConductor: { label: "Final Decision", sub: "senior AI", role: "A stronger AI weighs the debate. It may only pick a different patient than the rules if the two are within 5% and it cites a supporting argument." },
-  outreachCopy: { label: "Patient Message", sub: "drafts the text", role: "Writes the text message and the front desk's call script. Every dollar figure must match the calculated numbers." },
-  frontDeskEscalate: { label: "Front Desk", sub: "no AI", role: "If nobody can safely take the slot, hands it back to the front desk with the reasons." },
+  outreachCopy: { label: "Patient Message", sub: "drafts the text", role: "Writes the text message and the front desk's call script. Every dollar figure must match the calculated numbers. If the dentist is late or out, it also writes an apology to the patient who was booked." },
+  frontDeskEscalate: { label: "Front Desk", sub: "no AI", role: "If nobody can safely take the slot, hands it back to the front desk with the reasons, plus a message for the booked patient if the dentist is late or out." },
 };
 
 export const ALL_NODES = Object.keys(NODE_META) as NodeName[];

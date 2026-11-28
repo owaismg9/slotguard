@@ -257,11 +257,17 @@ function Outcome({ view }: { view: RunView }) {
     );
   }
   if (view.escalation && view.status.frontDeskEscalate?.status === "done") {
+    const late = view.situation?.slot.providerAbsence?.kind === "late";
     return (
       <div role="status" className="pop-slow flex flex-col gap-1 rounded-[var(--r-md)] border-[1.5px] border-warn bg-warn-bg p-5">
-        <div className="text-xs font-semibold tracking-wide text-warn uppercase">No safe match</div>
-        <div className="text-lg font-semibold">Handed back to the front desk</div>
+        <div className="text-xs font-semibold tracking-wide text-warn uppercase">{late ? "Nothing fits the gap" : "No safe match"}</div>
+        <div className="text-lg font-semibold">{view.escalation.headline}</div>
         <p className="text-sm text-muted">{view.escalation.message}</p>
+        {view.notice ? (
+          <a href="#outreach" className="mt-2 self-start text-sm font-medium text-accent-text underline-offset-4 hover:underline">
+            See the message to {view.notice.patientName}
+          </a>
+        ) : null}
       </div>
     );
   }

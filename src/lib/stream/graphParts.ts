@@ -28,6 +28,7 @@ export function mapNodeUpdate(node: string, update: GraphUpdate): SlotGuardDataP
     });
   }
   if (update.outreach) parts.push({ type: "data-outreach", id: "outreach", data: update.outreach });
+  if (update.bookedNotice) parts.push({ type: "data-notice", id: "notice", data: update.bookedNotice });
   if (update.escalation) parts.push({ type: "data-escalation", id: "escalation", data: update.escalation });
   parts.push({
     type: "data-agent-status",

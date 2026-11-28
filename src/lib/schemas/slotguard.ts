@@ -32,6 +32,15 @@ export type VerdictSource = "llm" | "code_fallback";
 // Slot + candidates (resolved from the fixture)
 // ---------------------------------------------------------------------------
 
+/** The chair opened because its provider is late or out, not because the patient cancelled. */
+export type ProviderAbsence = {
+  kind: "late" | "out";
+  absentProviderId: string;
+  reasonPlain: string; // patient-facing, e.g. "is unexpectedly out today"
+  backAtLabel: string | null; // "8:45 AM" when late
+  bookedPatient: { name: string; firstName: string; plainProcedure: string; startLabel: string };
+};
+
 export type Slot = {
   id: string;
   date: string;
@@ -42,6 +51,7 @@ export type Slot = {
   providerId: string;
   operatory: string;
   assistantAvailable: boolean;
+  providerAbsence?: ProviderAbsence;
 };
 
 export type Provider = {
@@ -200,6 +210,13 @@ export const OutreachOutputSchema = z.object({
 });
 export type OutreachOutput = z.infer<typeof OutreachOutputSchema>;
 
+/** Used instead of OutreachOutputSchema when the slot opened because the provider is late or out. */
+export const OutreachWithNoticeOutputSchema = OutreachOutputSchema.extend({
+  noticeSms: z.string().describe("Apology SMS to the patient who was booked with the absent provider"),
+  noticeScript: z.string().describe("Front-desk call script for that booked patient"),
+});
+export type OutreachWithNoticeOutput = z.infer<typeof OutreachWithNoticeOutputSchema>;
+
 // ---------------------------------------------------------------------------
 // Graph values
 // ---------------------------------------------------------------------------
@@ -239,7 +256,19 @@ export type Outreach = {
   templateReason: string | null;
 };
 
-export type Escalation = { message: string; reasons: string[] };
+/** Apology to the patient whose provider is late or out. */
+export type BookedNotice = {
+  patientName: string;
+  smsMessage: string;
+  frontDeskScript: string;
+  source: "llm" | "template";
+  templateReason: string | null;
+};
+
+export type Escalation = { headline: string; message: string; reasons: string[] };
+
+/** A waiting-list patient that `getAsapPool` left out, with the plain reason. */
+export type RuledOut = { id: string; name: string; firstName: string; plainProcedure: string; cause: "provider" | "duration"; reasonPlain: string };
 
 export type NodeErrorEntry = { node: string; message: string };
 export type ActivityEntry = { node: string; text: string };
@@ -323,6 +352,7 @@ export type SituationData = {
   triageParse: TriageOutput | null;
   triageMismatches: TriageMismatch[];
   candidates: { id: string; name: string; firstName: string; plainProcedure: string; codes: string }[];
+  ruledOut: RuledOut[];
 };
 
 export type RankingData = {
@@ -373,6 +403,7 @@ export type SlotGuardDataParts = {
   debate: DebateTurn;
   verdict: VerdictData;
   outreach: Outreach;
+  notice: BookedNotice;
   escalation: Escalation;
   "node-error": NodeErrorEntry;
 };

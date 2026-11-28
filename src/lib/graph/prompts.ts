@@ -8,8 +8,8 @@ const AUDIENCE =
 
 const NUMBERS = "Only use dollar amounts that appear in CONTEXT, written exactly as '$1,150'. Never do arithmetic, round, or abbreviate amounts.";
 
-export const TRIAGE_SYSTEM = `You are the Intake agent at a dental clinic. Parse the front desk's free-text cancellation note into the slot requirements it states.
-Return allowedProviders (names or roles mentioned), maxDurationMins (the slot length in minutes, or null), windowLabel (the start time as written, or null), and a one-sentence triageGoal.
+export const TRIAGE_SYSTEM = `You are the Intake agent at a dental clinic. Parse the front desk's free-text note about an open chair (a patient cancelled, or a provider is late or out) into the slot requirements it states.
+Return allowedProviders (names or roles of whoever can work in the open slot; leave out a provider the note says is late or out), maxDurationMins (the open slot's length in minutes, or null), windowLabel (the start time as written, or null), and a one-sentence triageGoal.
 Extract only what the note says. Do not guess missing fields.`;
 
 export const TX_SYSTEM = `You are the Revenue Analyst. For each candidate in CONTEXT, write one short line (max 25 words) explaining why their clinical urgency tier fits, using the urgency reason given.
@@ -48,6 +48,10 @@ export const OUTREACH_SYSTEM = `You are the Patient Message agent. Write a short
 Use only the facts in CONTEXT. Do not promise any other time, discount or price. The SMS must end with the line "Reply STOP to opt out."
 ${NUMBERS}
 ${AUDIENCE}`;
+
+export const OUTREACH_WITH_NOTICE_SYSTEM = `${OUTREACH_SYSTEM}
+CONTEXT also has "booked": a patient whose appointment can't go ahead as planned because their provider is late or out. Also write noticeSms (a short, sincere apology SMS to that patient, ending with "Reply STOP to opt out.") and noticeScript (a short front-desk call script for them).
+If booked.kind is "late", ask them to come at booked.newStart instead of booked.originalStart. If it is "out", say the front desk will call to find a new time; do not suggest a specific time. Use booked.reasonPlain as written and give no other reason. The apology must not mention any dollar amount or the patient who is taking the chair.`;
 
 export function contextBlock(task: string, ctx: unknown): string {
   return `${task}\n\nCONTEXT:\n${JSON.stringify(ctx)}`;

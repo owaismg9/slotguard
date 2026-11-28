@@ -3,7 +3,7 @@ import { PRESETS, getPreset } from "@/lib/fixtures/presets";
 import { buildScenario, validateOverrides } from "@/lib/fixtures/scenario";
 import { PATIENTS } from "@/lib/fixtures/syntheticClinic";
 import type { DebateTurn, ScoredRow, Side } from "@/lib/schemas/slotguard";
-import { getAsapPool } from "./asapPool";
+import { getAsapPool, getRuledOut } from "./asapPool";
 import { priceTxPlans } from "./txValue";
 import { evaluateBenefitClock } from "./benefitClock";
 import { checkLlmVetoes } from "./labSafety";
@@ -57,6 +57,7 @@ describe.each(PRESETS.map((p) => [p.id, p] as const))("preset %s expected block"
     expect(ranking.champions).toEqual(ex.champions);
     expect(ranking.route).toBe(ex.route);
     expect(ranking.naiveBaselineId).toBe(ex.naiveBaselineId);
+    expect(getRuledOut(scenario).map((r) => r.id)).toEqual(ex.ruledOutIds ?? []);
   });
 
   it("outcome, backup and overruled match for every allowed winner", () => {
@@ -137,6 +138,18 @@ describe("tool details", () => {
   it("filters the ASAP pool by provider type and slot length", () => {
     const s = { ...scenarioA, candidateIds: ["P-104", "P-601", "P-388", "P-209"] };
     expect(getAsapPool(s).map((p) => p.id)).toEqual(["P-104", "P-209"]);
+    expect(getRuledOut(s).map((r) => [r.id, r.cause, r.reasonPlain])).toEqual([
+      ["P-388", "provider", "Needs a hygienist; this slot is with Dr. Patel (dentist)"],
+      ["P-601", "duration", "Needs 150 minutes; the slot is only 90"],
+    ]);
+  });
+
+  it("explains ruled-out patients in terms of the absent provider", () => {
+    const d = getRuledOut(buildScenario(getPreset("D")!));
+    expect(d.every((r) => r.reasonPlain === "Needs a dentist, and Dr. Patel is out today")).toBe(true);
+    const e = Object.fromEntries(getRuledOut(buildScenario(getPreset("E")!)).map((r) => [r.id, r.reasonPlain]));
+    expect(e["P-209"]).toBe("Needs a dentist, and Dr. Patel isn't in until 8:45 AM");
+    expect(e["P-540"]).toBe("Needs 90 minutes; the slot is only 45");
   });
 
   it("vetoes lab cases unless delivered and verified, and missing pre-medication", () => {

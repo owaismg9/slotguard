@@ -3,12 +3,17 @@ import type {
   DebateTurn,
   Escalation,
   OutreachOutput,
+  OutreachWithNoticeOutput,
+  ProviderAbsence,
   RationaleOutput,
+  RuledOut,
   ScoredRow,
   Side,
+  Slot,
   SuperiorOutput,
   TriageOutput,
 } from "@/lib/schemas/slotguard";
+import { CLINIC_NAME, PROVIDERS } from "@/lib/fixtures/syntheticClinic";
 import { fmtUSD, pct } from "@/lib/tools/money";
 
 /**
@@ -256,30 +261,87 @@ export type OutreachCtx = {
   benefitsCaptured: number;
   expiringBenefit: number;
   daysToReset: number | null;
+  /** Present only when the slot opened because its provider is late or out. */
+  booked?: NoticeCtx;
 };
+
+/** Facts for the apology to the patient who was booked with the absent provider. */
+export type NoticeCtx = {
+  clinicName: string;
+  bookedFirstName: string;
+  bookedName: string;
+  plainProcedure: string;
+  originalStart: string;
+  absentProviderShort: string;
+  kind: ProviderAbsence["kind"];
+  reasonPlain: string;
+  newStart: string | null;
+};
+
+export function noticeCtxFor(absence: ProviderAbsence): NoticeCtx {
+  return {
+    clinicName: CLINIC_NAME,
+    bookedFirstName: absence.bookedPatient.firstName,
+    bookedName: absence.bookedPatient.name,
+    plainProcedure: absence.bookedPatient.plainProcedure,
+    originalStart: absence.bookedPatient.startLabel,
+    absentProviderShort: PROVIDERS[absence.absentProviderId].shortName,
+    kind: absence.kind,
+    reasonPlain: absence.reasonPlain,
+    newStart: absence.backAtLabel,
+  };
+}
 
 export const STOP_LINE = "Reply STOP to opt out.";
 
-export function outreachTemplate(ctx: OutreachCtx): OutreachOutput {
+export function noticeTemplate(ctx: NoticeCtx): { noticeSms: string; noticeScript: string } {
+  const sorry = `Hi ${ctx.bookedFirstName}, this is ${ctx.clinicName}. We're sorry: ${ctx.absentProviderShort} ${ctx.reasonPlain}`;
+  if (ctx.kind === "late" && ctx.newStart) {
+    return {
+      noticeSms: `${sorry}. Could you come in at ${ctx.newStart} instead of ${ctx.originalStart} for your ${ctx.plainProcedure}? Reply YES to confirm, or call us to pick another day.\n${STOP_LINE}`,
+      noticeScript: `Call ${ctx.bookedName} before ${ctx.originalStart}. Apologize: ${ctx.absentProviderShort} ${ctx.reasonPlain}. Ask if they can come at ${ctx.newStart} instead; if not, rebook their ${ctx.plainProcedure} at a time that suits them.`,
+    };
+  }
+  return {
+    noticeSms: `${sorry}, so we need to move your ${ctx.originalStart} ${ctx.plainProcedure}. We'll call you today to find a new time that works for you.\n${STOP_LINE}`,
+    noticeScript: `Call ${ctx.bookedName}. Apologize: ${ctx.absentProviderShort} ${ctx.reasonPlain}, so their ${ctx.originalStart} ${ctx.plainProcedure} can't go ahead. Rebook them at the first time that suits them.`,
+  };
+}
+
+export function outreachTemplate(ctx: OutreachCtx): OutreachOutput | OutreachWithNoticeOutput {
   const proc = shortProcedure(ctx.plainProcedure);
   const cover = ctx.benefitsCaptured > 0 ? `Your insurance covers ${fmtUSD(ctx.benefitsCaptured)}, so your` : "Your";
-  return {
+  const base: OutreachOutput = {
     smsMessage: `Hi ${ctx.winnerFirstName}, ${ctx.clinicName} has an opening today at ${ctx.slotStart} with ${ctx.providerShort} for your ${proc}. ${cover} estimated cost is ${fmtUSD(ctx.patientCopay)}. Reply YES to book.\n${STOP_LINE}`,
     frontDeskScript: `Call ${ctx.winnerName}. Offer ${ctx.slotWindow} today with ${ctx.providerPlain} for their ${proc}. Estimated cost: ${fmtUSD(ctx.patientCopay)}.${
       ctx.expiringBenefit > 0 ? ` Mention that ${fmtUSD(ctx.expiringBenefit)} of their insurance coverage expires in ${ctx.daysToReset} days.` : ""
     }`,
   };
+  return ctx.booked ? { ...base, ...noticeTemplate(ctx.booked) } : base;
 }
 
 // --- Escalation -------------------------------------------------------------
 
-export function escalationTemplate(rows: ScoredRow[], slotStart: string): Escalation {
-  if (rows.length === 0) {
-    return { message: "Nobody on the waiting list fits this slot. The front desk should offer it to emergency patients instead.", reasons: [] };
+export function escalationTemplate(rows: ScoredRow[], slot: Slot, ruledOut: RuledOut[] = []): Escalation {
+  const vetoReasons = rows.map((r) => `${r.vetoPlain ?? `${r.firstName} can't be treated safely today`}.`);
+  const reasons = [...vetoReasons, ...ruledOut.map((r) => `${r.firstName}: ${r.reasonPlain.charAt(0).toLowerCase()}${r.reasonPlain.slice(1)}.`)];
+  const absence = slot.providerAbsence;
+  if (absence?.kind === "late" && absence.backAtLabel) {
+    const booked = absence.bookedPatient;
+    const absent = PROVIDERS[absence.absentProviderId].shortName;
+    return {
+      headline: `Hold the chair for ${booked.firstName}`,
+      message: `Nobody on the waiting list can safely use the ${slot.durationMins}-minute gap before ${absent} arrives at ${absence.backAtLabel}. Keep ${booked.firstName}'s ${booked.plainProcedure} and ask them to come at ${absence.backAtLabel}: no revenue is lost, the visit just starts later.`,
+      reasons,
+    };
   }
-  const reasons = rows.map((r) => `${r.vetoPlain ?? `${r.firstName} can't be treated safely today`}.`);
+  const headline = "Handed back to the front desk";
+  if (rows.length === 0) {
+    return { headline, message: "Nobody on the waiting list fits this slot. The front desk should offer it to emergency patients instead.", reasons };
+  }
   return {
-    message: `Nobody on the waiting list can safely take the ${slotStart} slot. ${reasons.join(" ")} The front desk should offer it to emergency patients instead.`,
+    headline,
+    message: `Nobody on the waiting list can safely take the ${slot.startLabel} slot. ${vetoReasons.join(" ")} The front desk should offer it to emergency patients instead.`,
     reasons,
   };
 }

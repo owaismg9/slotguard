@@ -1,5 +1,6 @@
 import type {
   AgentStatusData,
+  BookedNotice,
   CriticFlag,
   DebateTurn,
   Escalation,
@@ -32,6 +33,7 @@ export type RunView = {
   debate: DebateTurn[];
   verdict: VerdictData | null;
   outreach: Outreach | null;
+  notice: BookedNotice | null;
   escalation: Escalation | null;
   errors: NodeErrorEntry[];
 };
@@ -49,6 +51,7 @@ export const EMPTY_VIEW: RunView = {
   debate: [],
   verdict: null,
   outreach: null,
+  notice: null,
   escalation: null,
   errors: [],
 };
@@ -89,6 +92,9 @@ export function deriveRunView(messages: SlotGuardUIMessage[]): RunView {
         break;
       case "data-outreach":
         v.outreach = p.data;
+        break;
+      case "data-notice":
+        v.notice = p.data;
         break;
       case "data-escalation":
         v.escalation = p.data;

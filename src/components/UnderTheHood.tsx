@@ -40,6 +40,7 @@ export function technicalLog(view: RunView): LogLine[] {
     if (v.rejectedLlmSummary) out.push({ tone: "warning", text: `Rejected senior-AI summary: "${v.rejectedLlmSummary}"` });
   }
   if (view.outreach) out.push({ tone: view.outreach.source === "llm" ? "success" : "warning", text: `outreachCopy: ${view.outreach.source === "llm" ? "grounded + plain-language checks pass" : `template (${view.outreach.templateReason})`}` });
+  if (view.notice) out.push({ tone: view.notice.source === "llm" ? "success" : "warning", text: `bookedNotice (${view.notice.patientName}): ${view.notice.source === "llm" ? "no amounts + plain-language checks pass" : `template${view.notice.templateReason ? ` (${view.notice.templateReason})` : ""}`}` });
   if (view.escalation) out.push({ tone: "warning", text: "frontDeskEscalate: template, 0 LLM calls" });
   for (const e of view.errors) out.push({ tone: "danger", text: `${e.node}: ${e.message} (withFallback)` });
   return out;

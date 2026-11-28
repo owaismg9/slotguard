@@ -2,7 +2,7 @@ import type { LangGraphRunnableConfig } from "@langchain/langgraph";
 import { invokeStructured } from "@/lib/llm/client";
 import type { Provider, Slot, TriageMismatch, TriageOutput } from "@/lib/schemas/slotguard";
 import { TriageOutputSchema } from "@/lib/schemas/slotguard";
-import { getAsapPool } from "@/lib/tools/asapPool";
+import { getAsapPool, getRuledOut } from "@/lib/tools/asapPool";
 import { summarizeCodes } from "@/lib/tools/scoring";
 import { TRIAGE_SYSTEM, contextBlock } from "../prompts";
 import { parseNoteDeterministic } from "../templates";
@@ -75,6 +75,7 @@ export async function triageNode(state: GraphState, config: LangGraphRunnableCon
   const slot = scenario.slot;
   const mismatches = compareTriage(res.value, slot, scenario.provider);
   const candidates = getAsapPool(scenario);
+  const ruledOut = getRuledOut(scenario);
 
   emit(config, {
     type: "data-tool-result",
@@ -93,6 +94,7 @@ export async function triageNode(state: GraphState, config: LangGraphRunnableCon
         triageParse: res.value,
         triageMismatches: mismatches,
         candidates: candidates.map((c) => ({ id: c.id, name: c.name, firstName: c.firstName, plainProcedure: c.plainProcedure, codes: summarizeCodes(c.procedureCodes) })),
+        ruledOut,
       },
     },
   });
@@ -107,6 +109,7 @@ export async function triageNode(state: GraphState, config: LangGraphRunnableCon
       ...res.activityLog,
       ...mismatches.map((m) => ({ node: "triage", text: `Triage extracted ${m.field} = ${m.extracted}, fixture says ${m.fixture}; fixture slot used.` })),
       { node: "triage", text: `getAsapPool -> ${candidates.map((c) => c.id).join(", ") || "none"}` },
+      ...ruledOut.map((r) => ({ node: "triage", text: `getAsapPool ruled out ${r.id}: ${r.reasonPlain}` })),
     ],
   };
 }

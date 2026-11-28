@@ -5,14 +5,17 @@ export type PresetExpected = {
   scores: Record<string, number>;
   eligibleIds: string[];
   vetoedIds: string[];
-  rank1Id: string;
+  /** Null (with no allowed winners) when nobody fits and the run escalates. */
+  rank1Id: string | null;
   champions: Champions | null;
   route: Route;
   allowedWinners: string[];
   outcomes: Record<string, Outcome>;
   backupByWinner: Record<string, string | null>;
   overruledByWinner: Record<string, string | null>;
-  naiveBaselineId: string;
+  naiveBaselineId: string | null;
+  /** Waiting-list patients `getAsapPool` leaves out, in ASAP order. */
+  ruledOutIds?: string[];
 };
 
 export type Preset = {
