@@ -270,10 +270,7 @@ export type ScenarioOverrides = z.infer<typeof ScenarioOverridesSchema>;
 /** /api/orchestrate body. Chat text and history are ignored. */
 export const OrchestrateRequestSchema = z.object({
   presetId: z.enum(PRESET_IDS),
-  mode: z.enum(["live", "replay"]),
   overrides: ScenarioOverridesSchema.optional(),
-  /** Replay only: stream the recording without its original timing ("Skip to decision"). */
-  instant: z.boolean().optional(),
 });
 export type OrchestrateRequest = z.infer<typeof OrchestrateRequestSchema>;
 
@@ -356,13 +353,12 @@ export type VerdictData = Verdict & {
   outcome: Outcome;
 };
 
+/** Every run is live; provider fields come from `describeProvider` and never carry keys or URLs. */
 export type RunData = {
-  mode: "live" | "replay";
   presetId: string;
   scenarioModified: boolean;
-  provider?: string;
-  recordedAt?: string;
-  synthetic?: boolean;
+  provider: "openai" | "litellm";
+  providerLabel: string;
   finished: boolean;
   llmCalls?: number;
   elapsedMs?: number;

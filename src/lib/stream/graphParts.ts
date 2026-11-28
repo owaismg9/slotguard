@@ -70,6 +70,7 @@ export async function* streamGraphParts(scenario: Scenario, opts: { getModel?: G
   }
 }
 
+/** Successful AI calls only: a node that fell back to its deterministic template is not counted. */
 export function countLlmCalls(parts: SlotGuardDataPart[]): number {
-  return parts.filter((p) => p.type === "data-agent-status" && p.data.status === "done" && p.data.llm).length;
+  return parts.filter((p) => p.type === "data-agent-status" && p.data.status === "done" && p.data.llm && !p.data.usedFallback).length;
 }

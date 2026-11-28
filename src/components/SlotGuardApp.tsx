@@ -26,16 +26,13 @@ import { Callout, Card, Dot } from "./ui";
 
 const transport = new DefaultChatTransport<SlotGuardUIMessage>({ api: "/api/orchestrate" });
 
-type Mode = "live" | "replay";
-type RequestError = { message: string; replayAvailable: boolean };
-
-function parseRequestError(err: Error): RequestError {
+function parseRequestError(err: Error): string {
   try {
-    const j = JSON.parse(err.message) as { error?: string; issues?: string[]; replayAvailable?: boolean };
+    const j = JSON.parse(err.message) as { error?: string; issues?: string[] };
     const issues = j.issues?.length ? ` (${j.issues.join("; ")})` : "";
-    return { message: `${j.error ?? "The run failed."}${issues}`, replayAvailable: Boolean(j.replayAvailable) };
+    return `${j.error ?? "The run failed."}${issues}`;
   } catch {
-    return { message: err.message || "The run failed.", replayAvailable: false };
+    return err.message || "The run failed.";
   }
 }
 
@@ -43,12 +40,10 @@ export function SlotGuardApp() {
   const [presetId, setPresetId] = useState(PRESETS[0].id);
   const preset = getPreset(presetId)!;
   const [draft, setDraft] = useState<WhatIfDraft>(() => draftFor(PRESETS[0]));
-  const [mode, setMode] = useState<Mode>("replay");
-  const [passphrase, setPassphrase] = useState("");
   const [selectedNode, setSelectedNode] = useState<NodeName | null>(null);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [verdictAt, setVerdictAt] = useState<number | null>(null);
-  const [requestError, setRequestError] = useState<RequestError | null>(null);
+  const [requestError, setRequestError] = useState<string | null>(null);
 
   const { messages, sendMessage, setMessages, status, stop } = useChat<SlotGuardUIMessage>({
     transport,
@@ -62,7 +57,6 @@ export function SlotGuardApp() {
   const narration = useMemo(() => buildNarration(view), [view]);
   const modified = isModified(preset, draft);
   const overrides = useMemo(() => toOverrides(preset, draft), [preset, draft]);
-  const effectiveMode: Mode = modified ? "live" : mode;
   const running = status === "submitted" || status === "streaming";
   const started = running || view.run !== null;
   const invalidDraft = draft.note.length > NOTE_MAX_CHARS || draft.note.trim() === "" || draft.candidateIds.length === 0;
@@ -71,25 +65,16 @@ export function SlotGuardApp() {
   const stepsDone = steps.filter((k) => STEP_NODES[k].every((n) => view.status[n]?.status === "done")).length;
   const working = (Object.values(view.status) ?? []).filter((s) => s?.status === "running").map((s) => s!.node);
 
-  const timeToDecideMs =
-    view.run?.mode === "replay" ? (view.run.elapsedMs ?? null) : verdictAt !== null && startedAt !== null ? verdictAt - startedAt : null;
+  const timeToDecideMs = verdictAt !== null && startedAt !== null ? verdictAt - startedAt : null;
 
-  async function run(opts: { mode?: Mode; instant?: boolean } = {}) {
+  async function run() {
     if (running) await stop();
     setRequestError(null);
     setSelectedNode(null);
     setVerdictAt(null);
     setStartedAt(Date.now());
     setMessages([]);
-    const runMode = modified ? "live" : (opts.mode ?? effectiveMode);
-    if (opts.mode) setMode(opts.mode);
-    await sendMessage(
-      { text: preset.title },
-      {
-        body: { presetId: preset.id, mode: runMode, overrides: modified ? overrides : undefined, instant: opts.instant ?? false },
-        headers: runMode === "live" && passphrase ? { "x-demo-passphrase": passphrase } : undefined,
-      },
-    );
+    await sendMessage({ text: preset.title }, { body: { presetId: preset.id, overrides: modified ? overrides : undefined } });
   }
 
   function selectPreset(p: Preset) {
@@ -100,10 +85,6 @@ export function SlotGuardApp() {
     setSelectedNode(null);
     setRequestError(null);
   }
-
-  const canSkip = effectiveMode === "replay" && !(view.run?.finished ?? false);
-  const pillCls = (active: boolean) =>
-    `rounded-full border px-3 py-1 text-sm ${active ? "border-accent bg-accent-soft text-accent" : "border-line text-muted"} disabled:cursor-not-allowed disabled:opacity-50`;
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 py-8">
@@ -127,52 +108,14 @@ export function SlotGuardApp() {
         >
           {started ? "Run again" : "Run SlotGuard"}
         </button>
-        <button
-          type="button"
-          onClick={() => void run({ mode: "replay", instant: true })}
-          disabled={invalidDraft || !canSkip}
-          title={effectiveMode === "live" ? "Live runs can't be skipped; switch to Replay" : undefined}
-          className="rounded-md border border-line px-4 py-2 text-sm disabled:opacity-50"
-        >
-          Skip to decision
-        </button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <button type="button" className={pillCls(effectiveMode === "live")} onClick={() => setMode("live")} disabled={running}>
-            Live
-          </button>
-          <button
-            type="button"
-            className={pillCls(effectiveMode === "replay")}
-            onClick={() => setMode("replay")}
-            disabled={modified || running}
-            title={modified ? "Changed situations have no recording, so they always run live" : undefined}
-          >
-            Replay
-          </button>
-          {effectiveMode === "live" ? (
-            <input
-              type="password"
-              value={passphrase}
-              onChange={(e) => setPassphrase(e.target.value)}
-              placeholder="Demo passphrase"
-              aria-label="Demo passphrase for live runs"
-              className="w-40 rounded-md border border-line bg-background px-2 py-1 text-sm"
-            />
-          ) : null}
-          <RunModeBadge run={view.run} mode={effectiveMode} running={running} clientElapsedMs={timeToDecideMs} />
+          <RunModeBadge run={view.run} clientElapsedMs={timeToDecideMs} />
         </div>
       </div>
 
       {requestError ? (
         <Callout tone="danger" title="This run could not start">
-          <div className="flex flex-wrap items-center gap-3">
-            <span>{requestError.message}</span>
-            {requestError.replayAvailable ? (
-              <button type="button" className="rounded-md border border-line px-3 py-1 text-sm" onClick={() => void run({ mode: "replay" })}>
-                Watch the replay instead
-              </button>
-            ) : null}
-          </div>
+          {requestError}
         </Callout>
       ) : null}
 

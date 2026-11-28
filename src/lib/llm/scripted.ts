@@ -18,7 +18,7 @@ import {
 } from "@/lib/graph/templates";
 
 /**
- * Scripted structured-output model for tests and synthetic replays: zero spend, deterministic.
+ * Scripted structured-output model for tests: zero spend, deterministic.
  * Responses are keyed by the structured-output name; `overrides` lets a test replace or break one.
  */
 export type ScriptedCall = { name: string; tier: Tier; user: string };

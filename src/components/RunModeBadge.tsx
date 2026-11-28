@@ -6,29 +6,19 @@ function secs(ms: number): string {
   return `${Math.max(1, Math.round(ms / 1000))} seconds`;
 }
 
-function liveLabel(provider: string | undefined): string {
-  return provider === "openai" ? "Live run on OpenAI (testing models)" : "Live run on Claude";
-}
-
-/** Always states whether a run is live or a replay; replays are never presented as live. */
-export function RunModeBadge({ run, mode, running, clientElapsedMs }: { run: RunData | null; mode: "live" | "replay"; running: boolean; clientElapsedMs: number | null }) {
+/** Every run is live; the provider label and models come from the server. */
+export function RunModeBadge({ run, clientElapsedMs }: { run: RunData | null; clientElapsedMs: number | null }) {
   let text: string;
   if (!run) {
-    text = mode === "replay" ? "Replay of a recorded run" : "Live run";
-  } else if (run.mode === "replay") {
-    text = run.synthetic
-      ? `Replay of a synthetic placeholder run (scripted, no AI), generated ${run.recordedAt}`
-      : `Replay of a recorded live run (recorded on ${run.recordedAt})`;
+    text = "Live run";
   } else if (run.finished) {
-    text = `${liveLabel(run.provider)} · ${run.llmCalls ?? 0} AI calls · ${secs(run.elapsedMs ?? clientElapsedMs ?? 0)}`;
+    text = `Live run on ${run.providerLabel} · ${run.llmCalls ?? 0} AI calls · ${secs(run.elapsedMs ?? clientElapsedMs ?? 0)}`;
   } else {
-    text = `${liveLabel(run.provider)} · working`;
+    text = `Live run on ${run.providerLabel} · working`;
   }
-  const tone = run?.mode === "replay" && run.synthetic ? "text-warn" : "text-muted";
   return (
-    <span className={`text-sm ${tone}`} aria-live="polite">
+    <span className="text-sm text-muted" aria-live="polite">
       {text}
-      {running && run?.mode === "replay" ? " · playing" : ""}
     </span>
   );
 }

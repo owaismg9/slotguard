@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LlmConfigError, readLlmConfig } from "./env";
-import { checkLiveGate } from "@/lib/stream/liveGate";
-import { recordingAllowed } from "@/lib/stream/recording";
+import { LlmConfigError, describeProvider, readLlmConfig } from "./env";
 
 const env = (vars: Record<string, string>) => vars as unknown as NodeJS.ProcessEnv;
 
@@ -12,7 +10,7 @@ describe("readLlmConfig", () => {
       readLlmConfig(env({ LITELLM_API_KEY: "" }));
     } catch (e) {
       expect((e as Error).message).toContain("LITELLM_API_KEY");
-      expect((e as Error).message).toContain("litellm");
+      expect((e as Error).message).toContain("Add your LiteLLM key");
     }
   });
 
@@ -47,21 +45,9 @@ describe("readLlmConfig", () => {
   });
 });
 
-describe("live gate and recorder guard", () => {
-  it("requires LIVE_RUNS_ENABLED=true", () => {
-    expect(checkLiveGate(null, env({})).ok).toBe(false);
-    expect(checkLiveGate(null, env({ LIVE_RUNS_ENABLED: "true" })).ok).toBe(true);
-  });
-  it("requires a matching passphrase when one is set, and always on Vercel", () => {
-    const e = env({ LIVE_RUNS_ENABLED: "true", DEMO_PASSPHRASE: "harbor" });
-    expect(checkLiveGate(null, e).ok).toBe(false);
-    expect(checkLiveGate("wrong", e).ok).toBe(false);
-    expect(checkLiveGate("harbor", e).ok).toBe(true);
-    expect(checkLiveGate(null, env({ LIVE_RUNS_ENABLED: "true", VERCEL: "1" })).ok).toBe(false);
-  });
-  it("refuses recording on Vercel", () => {
-    expect(recordingAllowed(env({ RECORD_RUNS: "true" }))).toBe(true);
-    expect(recordingAllowed(env({ RECORD_RUNS: "true", VERCEL: "1" }))).toBe(false);
-    expect(recordingAllowed(env({}))).toBe(false);
+describe("describeProvider", () => {
+  it("labels the provider with model ids only", () => {
+    expect(describeProvider({ provider: "openai", models: { fast: "gpt-4.1-mini", smart: "gpt-4.1" } })).toBe("OpenAI (gpt-4.1-mini / gpt-4.1)");
+    expect(describeProvider({ provider: "litellm", models: { fast: "haiku", smart: "sonnet" } })).toBe("Claude via LiteLLM (haiku / sonnet)");
   });
 });

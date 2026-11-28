@@ -88,12 +88,12 @@ function NearTieSandbox({ view }: { view: RunView }) {
 export function UnderTheHood({ view, preset, modified }: { view: RunView; preset: Preset; modified: boolean }) {
   const r = view.ranking;
   if (!r) return null;
-  const llmDone = (Object.values(view.status) ?? []).filter((s) => s?.status === "done" && s.llm);
+  const llmDone = (Object.values(view.status) ?? []).filter((s) => s?.status === "done" && s.llm && !s.usedFallback);
   const smart = llmDone.filter((s) => s?.node === "superiorConductor").length;
   const winnerId = view.status.superiorConductor?.status === "done" ? view.verdict?.winnerCandidateId : undefined;
   const rank1 = rowById(view, r.rank1Id);
   const log = technicalLog(view);
-  const providerNote = view.run?.mode === "replay" && view.run.synthetic ? " (synthetic replay: scripted model, no real AI calls)" : "";
+  const providerNote = view.run ? `, on ${view.run.providerLabel}` : "";
 
   return (
     <Collapsible title="Under the hood" trailing={<span className="text-xs text-faint">for technical reviewers</span>}>

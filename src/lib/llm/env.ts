@@ -26,6 +26,17 @@ const REQUIRED: Record<LlmProvider, string[]> = {
   litellm: ["LITELLM_API_KEY", "LITELLM_BASE_URL", "LITELLM_MODEL_FAST", "LITELLM_MODEL_SMART"],
 };
 
+const SETUP_HINT: Record<LlmProvider, string> = {
+  openai: "Add your OpenAI key to .env.local",
+  litellm: "Add your LiteLLM key, proxy base URL and Claude model aliases to .env.local",
+};
+
+/** Browser-safe description of the active provider: names and model ids only, never keys or base URLs. */
+export function describeProvider(cfg: Pick<LlmConfig, "provider" | "models">): string {
+  const models = `${cfg.models.fast} / ${cfg.models.smart}`;
+  return cfg.provider === "openai" ? `OpenAI (${models})` : `Claude via LiteLLM (${models})`;
+}
+
 /**
  * Lazy, fail-closed config read. Called inside getModel() and /api/health, never at module load,
  * so `next build` works without secrets. Error messages name variables, never values.
@@ -44,7 +55,7 @@ export function readLlmConfig(env: NodeJS.ProcessEnv = process.env): LlmConfig {
     const parts: string[] = [];
     if (missing.length) parts.push(`missing: ${missing.join(", ")}`);
     if (placeholders.length) parts.push(`placeholder values: ${placeholders.join(", ")}`);
-    throw new LlmConfigError(`LLM config for provider "${provider}" is incomplete (${parts.join("; ")}). Fill these in .env.local or the Vercel dashboard.`);
+    throw new LlmConfigError(`${SETUP_HINT[provider]} (${parts.join("; ")}). On Vercel, set them in the project's environment variables.`);
   }
 
   if (provider === "openai") {

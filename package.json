@@ -7,8 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run",
-    "replays:synthetic": "tsx scripts/generate-synthetic-replays.ts"
+    "test": "vitest run"
   },
   "dependencies": {
     "@ai-sdk/react": "3.0.341",

@@ -616,7 +616,6 @@ export default function SlotGuardDemo() {
   const [presetId, setPresetId] = useCanvasState<string>("presetId", "A");
   const preset = PRESETS.find((p) => p.id === presetId) ?? PRESETS[0];
   const [ov, setOv] = useCanvasState<Overrides>("overrides", defaultsFor(PRESETS[0]));
-  const [mode, setMode] = useCanvasState<"live" | "replay">("mode", "live");
   const [step, setStep] = useState(-1);
   const [playing, setPlaying] = useState(false);
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
@@ -647,7 +646,6 @@ export default function SlotGuardDemo() {
 
   const defaults = defaultsFor(preset);
   const modified = JSON.stringify(ov) !== JSON.stringify(defaults);
-  const effectiveMode = modified ? "live" : mode;
   const noteTooLong = ov.note.length > 300;
   const finished = step >= steps.length;
   const started = step >= 0;
@@ -672,8 +670,7 @@ export default function SlotGuardDemo() {
     tone === "danger" ? t.category.red : tone === "success" ? t.category.green : tone === "warning" ? t.category.yellow : t.text.quaternary;
 
   let badge: string;
-  if (effectiveMode === "replay") badge = "Replay of a recorded live run";
-  else if (finished) badge = `Live run on Claude · ${calls.haiku + calls.sonnet} AI calls · ${calls.elapsed}`;
+  if (finished) badge = `Live run on Claude · ${calls.haiku + calls.sonnet} AI calls · ${calls.elapsed}`;
   else if (started) badge = "Live run on Claude · working";
   else badge = "Live run on Claude";
 
@@ -832,12 +829,7 @@ export default function SlotGuardDemo() {
         <Button variant="primary" onClick={() => { setStep(0); setPlaying(true); }} disabled={noteTooLong || playing}>
           {started ? "Run again" : "Run SlotGuard"}
         </Button>
-        <Button variant="secondary" onClick={() => { setPlaying(false); setStep(steps.length); }} disabled={noteTooLong || finished}>
-          Skip to decision
-        </Button>
         <Spacer />
-        <Pill active={effectiveMode === "live"} onClick={() => setMode("live")}>Live</Pill>
-        <Pill active={effectiveMode === "replay"} disabled={modified} title={modified ? "Changed situations have no recording, so they always run live" : undefined} onClick={() => setMode("replay")}>Replay</Pill>
         <Text size="small" tone="secondary">{badge}</Text>
       </Row>
 
